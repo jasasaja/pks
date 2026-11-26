@@ -33,6 +33,9 @@ export const MIDTRANS_SNAP_URL = {
 export const DONASI_MIN = 10000;
 export const DONASI_MAX = 100_000_000;
 
+export const HUMAS_WHATSAPP =
+  process.env.NEXT_PUBLIC_HUMAS_WHATSAPP || '6287750606576';
+
 export const APP_NAME = 'DPD PKS Kabupaten Pamekasan';
 export const APP_TAGLINE = 'Bersama PKS, Pamekasan Maju dan Berkeadilan';
 

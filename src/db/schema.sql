@@ -149,6 +149,7 @@ CREATE TABLE berita (
     excerpt TEXT,
     image_url TEXT,
     author VARCHAR(150) NOT NULL DEFAULT 'Humas DPD PKS Pamekasan',
+    is_featured BOOLEAN NOT NULL DEFAULT false,
     published_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
@@ -157,6 +158,7 @@ CREATE TABLE berita (
 CREATE INDEX idx_berita_slug ON berita USING btree (slug);
 CREATE INDEX idx_berita_published_at ON berita USING btree (published_at DESC);
 CREATE INDEX idx_berita_content_fts ON berita USING gin (to_tsvector('simple', content));
+CREATE INDEX idx_berita_is_featured ON berita USING btree (is_featured DESC);
 
 -- =============================================================================
 -- TAGS / HASHTAG SYSTEM
@@ -255,13 +257,16 @@ CREATE TABLE dapil_routing (
 CREATE INDEX idx_dapil_routing_kecamatan ON dapil_routing USING btree (kecamatan);
 
 INSERT INTO dapil_routing (kecamatan, dapil, assigned_to, staff_phone) VALUES
-    ('Pamekasan',  'Dapil 1', 'Staf Ahli Suryono (Dapil 1)',     '6281111111111'),
-    ('Tlanakan',   'Dapil 1', 'Staf Ahli Suryono (Dapil 1)',     '6281111111111'),
-    ('Proppo',     'Dapil 2', 'Staf Ahli H. Imam Ghozali (Dapil 2)', '6282222222222'),
-    ('Palengaan',  'Dapil 2', 'Staf Ahli H. Imam Ghozali (Dapil 2)', '6282222222222'),
-    ('Batumarmar', 'Dapil 3', 'Staf Ahli Juma''ah (Dapil 3)',     '6283333333333'),
-    ('Pasean',     'Dapil 3', 'Staf Ahli Juma''ah (Dapil 3)',     '6283333333333'),
-    ('Waru',       'Dapil 3', 'Staf Ahli Juma''ah (Dapil 3)',     '6283333333333'),
-    ('Galis',      'Dapil 5', 'Staf Ahli Ita Kusmita (Dapil 5)',  '6285555555555'),
-    ('Larangan',   'Dapil 5', 'Staf Ahli Ita Kusmita (Dapil 5)',  '6285555555555'),
-    ('Pademawu',   'Dapil 5', 'Staf Ahli Ita Kusmita (Dapil 5)',  '6285555555555');
+    ('Pamekasan',  'Dapil 1', 'Staf Ahli Suryono (Dapil 1)',     '6287750606576'),
+    ('Tlanakan',   'Dapil 1', 'Staf Ahli Suryono (Dapil 1)',     '6287750606576'),
+    ('Proppo',     'Dapil 2', 'Staf Ahli H. Imam Ghozali (Dapil 2)', '6287750606576'),
+    ('Palengaan',  'Dapil 2', 'Staf Ahli H. Imam Ghozali (Dapil 2)', '6287750606576'),
+    ('Batumarmar', 'Dapil 3', 'Staf Ahli Juma''ah (Dapil 3)',     '6287750606576'),
+    ('Pasean',     'Dapil 3', 'Staf Ahli Juma''ah (Dapil 3)',     '6287750606576'),
+    ('Waru',       'Dapil 3', 'Staf Ahli Juma''ah (Dapil 3)',     '6287750606576'),
+    ('Galis',      'Dapil 5', 'Staf Ahli Ita Kusmita (Dapil 5)',  '6287750606576'),
+    ('Larangan',   'Dapil 5', 'Staf Ahli Ita Kusmita (Dapil 5)',  '6287750606576'),
+    ('Pademawu',   'Dapil 5', 'Staf Ahli Ita Kusmita (Dapil 5)',  '6287750606576'),
+    ('Kadur',      'Default', 'Humas DPD PKS Pamekasan (Default)', '6287750606576'),
+    ('Pakong',     'Default', 'Humas DPD PKS Pamekasan (Default)', '6287750606576'),
+    ('Pegantenan', 'Default', 'Humas DPD PKS Pamekasan (Default)', '6287750606576');

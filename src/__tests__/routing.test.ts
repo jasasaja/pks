@@ -4,13 +4,14 @@ import {
   ROUTING_MAP,
   DEFAULT_ROUTING,
 } from '@/src/lib/routing';
+import { HUMAS_WHATSAPP } from '@/src/lib/constants';
 
 describe('determineRoutingDetails', () => {
   it('should return correct routing for Pamekasan', () => {
     const result = determineRoutingDetails('Pamekasan');
     expect(result).toEqual({
       assigned_to: 'Staf Ahli Suryono (Dapil 1)',
-      staff_phone: '6281111111111',
+      staff_phone: HUMAS_WHATSAPP,
     });
   });
 
@@ -18,7 +19,7 @@ describe('determineRoutingDetails', () => {
     const result = determineRoutingDetails('Tlanakan');
     expect(result).toEqual({
       assigned_to: 'Staf Ahli Suryono (Dapil 1)',
-      staff_phone: '6281111111111',
+      staff_phone: HUMAS_WHATSAPP,
     });
   });
 
@@ -26,7 +27,7 @@ describe('determineRoutingDetails', () => {
     const result = determineRoutingDetails('Proppo');
     expect(result).toEqual({
       assigned_to: 'Staf Ahli H. Imam Ghozali (Dapil 2)',
-      staff_phone: '6282222222222',
+      staff_phone: HUMAS_WHATSAPP,
     });
   });
 
@@ -34,7 +35,7 @@ describe('determineRoutingDetails', () => {
     const result = determineRoutingDetails('Palengaan');
     expect(result).toEqual({
       assigned_to: 'Staf Ahli H. Imam Ghozali (Dapil 2)',
-      staff_phone: '6282222222222',
+      staff_phone: HUMAS_WHATSAPP,
     });
   });
 
@@ -42,7 +43,7 @@ describe('determineRoutingDetails', () => {
     const result = determineRoutingDetails('Batumarmar');
     expect(result).toEqual({
       assigned_to: "Staf Ahli Juma'ah (Dapil 3)",
-      staff_phone: '6283333333333',
+      staff_phone: HUMAS_WHATSAPP,
     });
   });
 
@@ -50,7 +51,7 @@ describe('determineRoutingDetails', () => {
     const result = determineRoutingDetails('Pasean');
     expect(result).toEqual({
       assigned_to: "Staf Ahli Juma'ah (Dapil 3)",
-      staff_phone: '6283333333333',
+      staff_phone: HUMAS_WHATSAPP,
     });
   });
 
@@ -58,7 +59,7 @@ describe('determineRoutingDetails', () => {
     const result = determineRoutingDetails('Waru');
     expect(result).toEqual({
       assigned_to: "Staf Ahli Juma'ah (Dapil 3)",
-      staff_phone: '6283333333333',
+      staff_phone: HUMAS_WHATSAPP,
     });
   });
 
@@ -66,7 +67,7 @@ describe('determineRoutingDetails', () => {
     const result = determineRoutingDetails('Galis');
     expect(result).toEqual({
       assigned_to: 'Staf Ahli Ita Kusmita (Dapil 5)',
-      staff_phone: '6285555555555',
+      staff_phone: HUMAS_WHATSAPP,
     });
   });
 
@@ -74,7 +75,7 @@ describe('determineRoutingDetails', () => {
     const result = determineRoutingDetails('Larangan');
     expect(result).toEqual({
       assigned_to: 'Staf Ahli Ita Kusmita (Dapil 5)',
-      staff_phone: '6285555555555',
+      staff_phone: HUMAS_WHATSAPP,
     });
   });
 
@@ -82,7 +83,7 @@ describe('determineRoutingDetails', () => {
     const result = determineRoutingDetails('Pademawu');
     expect(result).toEqual({
       assigned_to: 'Staf Ahli Ita Kusmita (Dapil 5)',
-      staff_phone: '6285555555555',
+      staff_phone: HUMAS_WHATSAPP,
     });
   });
 

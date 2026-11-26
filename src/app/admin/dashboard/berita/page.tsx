@@ -10,6 +10,7 @@ interface BeritaRow {
   author: string;
   published_at: string;
   tags: string[];
+  is_featured: boolean;
 }
 
 const PAGE_SIZE = 15;
@@ -22,7 +23,7 @@ async function getBeritaList(params: {
 
   const sql = getDb();
 
-  const baseSelect = `b.id, b.title, b.slug, b.author, b.published_at,
+  const baseSelect = `b.id, b.title, b.slug, b.author, b.published_at, b.is_featured,
     COALESCE(
       (SELECT array_agg(t.name ORDER BY t.name) FROM berita_tags bt
        JOIN tags t ON t.id = bt.tag_id
@@ -104,6 +105,7 @@ export default async function AdminBeritaPage({
                 <tr>
                   <th scope="col" className="px-4 py-3 font-bold text-gray-700">Judul</th>
                   <th scope="col" className="px-4 py-3 font-bold text-gray-700">Penulis</th>
+                  <th scope="col" className="px-4 py-3 font-bold text-gray-700">Pilihan</th>
                   <th scope="col" className="px-4 py-3 font-bold text-gray-700">Tags</th>
                   <th scope="col" className="px-4 py-3 font-bold text-gray-700">Tanggal</th>
                   <th scope="col" className="px-4 py-3 font-bold text-gray-700">Aksi</th>
@@ -114,6 +116,13 @@ export default async function AdminBeritaPage({
                   <tr key={row.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 font-medium text-gray-900">{row.title}</td>
                     <td className="px-4 py-3 text-gray-600">{row.author}</td>
+                    <td className="px-4 py-3">
+                      {row.is_featured && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-700 text-[10px] font-bold rounded">
+                          ★ Pilihan
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       {row.tags.length > 0 && (
                         <div className="flex flex-wrap gap-1">
@@ -132,7 +141,17 @@ export default async function AdminBeritaPage({
                       })}
                     </td>
                     <td className="px-4 py-3">
-                      <BeritaDeleteForm id={row.id} />
+                      <div className="flex items-center gap-2">
+                        <a href={`/admin/dashboard/berita/${row.id}`}
+                          className="text-blue-600 hover:text-blue-800 text-xs font-medium min-h-[44px] px-2 inline-flex items-center">
+                          Edit
+                        </a>
+                        <a href={`/berita/${row.slug}?preview=true`} target="_blank" rel="noopener noreferrer"
+                          className="text-gray-500 hover:text-gray-700 text-xs font-medium min-h-[44px] px-2 inline-flex items-center">
+                          Lihat
+                        </a>
+                        <BeritaDeleteForm id={row.id} />
+                      </div>
                     </td>
                   </tr>
                 ))}

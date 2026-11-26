@@ -1,6 +1,7 @@
 import { getDb } from '@/src/lib/db';
 import { requireRole } from '@/src/lib/auth-helpers';
 import AdminUsersClient from './AdminUsersClient';
+import EmptyState from '@/src/components/EmptyState';
 
 interface AdminUser {
   id: string;
@@ -37,7 +38,15 @@ export default async function AdminUsersPage() {
         </p>
       </div>
 
-      <AdminUsersClient users={users} />
+      {users.length === 0 ? (
+        <EmptyState
+          title="Belum ada admin"
+          message="Jalankan seed admin untuk membuat akun Super Admin pertama."
+          variant="admin"
+        />
+      ) : (
+        <AdminUsersClient users={users} />
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { HUMAS_WHATSAPP } from '@/src/lib/constants';
 
 export const metadata: Metadata = {
   title: 'Kontak — DPD PKS Pamekasan',
@@ -41,12 +42,12 @@ export default function KontakPage() {
                   <div>
                     <p className="font-medium">WhatsApp</p>
                     <a
-                      href="https://wa.me/6284444444444"
+                      href={`https://wa.me/${HUMAS_WHATSAPP}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-sm text-blue-600 hover:underline min-h-[44px] inline-flex items-center"
                     >
-                      +62 844-4444-4444 (Humas)
+                      +62 877-5060-6576 (Humas)
                     </a>
                   </div>
                 </li>

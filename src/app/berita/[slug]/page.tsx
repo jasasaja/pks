@@ -109,10 +109,15 @@ export async function generateMetadata({
 
 export default async function BeritaDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ preview?: string }>;
 }) {
   const { slug } = await params;
+  const { preview } = await searchParams;
+  const isPreview = preview === 'true';
+
   const item = await getBerita(slug);
 
   if (!item) notFound();
@@ -122,6 +127,11 @@ export default async function BeritaDetailPage({
   return (
     <main className="min-h-screen">
       <article className="max-w-3xl mx-auto p-4 sm:p-6 lg:p-8">
+        {isPreview && (
+          <div className="mb-6 p-4 rounded-lg bg-yellow-50 border border-yellow-200 text-yellow-800 text-sm font-medium">
+            Mode Pratinjau — Anda sedang melihat tampilan publik berita ini.
+          </div>
+        )}
         <Link
           href="/berita"
           className="inline-flex items-center gap-1 text-sm text-blue-600 hover:underline mb-6 min-h-[44px]"
@@ -168,9 +178,7 @@ export default async function BeritaDetailPage({
           </div>
         )}
 
-        <div className="prose prose-gray max-w-none leading-relaxed whitespace-pre-wrap">
-          {item.content}
-        </div>
+        <div className="prose prose-gray max-w-none leading-relaxed" dangerouslySetInnerHTML={{ __html: item.content }} />
 
         <hr className="my-8 border-gray-200" />
 

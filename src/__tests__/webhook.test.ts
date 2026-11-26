@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import crypto from 'crypto';
+import { NextRequest } from 'next/server';
 import { POST } from '@/src/app/api/midtrans/notification/route';
 
 function computeSignature(
@@ -56,7 +57,7 @@ const VALID_GROSS_AMOUNT = '50000.00';
 const dbMock = vi.mocked(getDb);
 let mockSql: ReturnType<typeof vi.fn>;
 
-function buildRequest(overrides: Record<string, unknown> = {}): Request {
+function buildRequest(overrides: Record<string, unknown> = {}): NextRequest {
   const defaults = {
     order_id: VALID_ORDER_ID,
     transaction_id: 'txn-001',
@@ -74,7 +75,7 @@ function buildRequest(overrides: Record<string, unknown> = {}): Request {
   };
 
   const body = { ...defaults, ...overrides };
-  return new Request('http://localhost/api/midtrans/notification', {
+  return new NextRequest('http://localhost/api/midtrans/notification', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

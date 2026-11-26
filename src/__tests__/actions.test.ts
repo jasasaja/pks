@@ -19,18 +19,23 @@ import { getSnapClient, cancelMidtransTransaction } from '@/src/lib/midtrans';
 import { submitAspirasi } from '@/src/app/actions/submit-aspirasi';
 import { submitKta } from '@/src/app/actions/submit-kta';
 import { createDonation } from '@/src/app/actions/create-donation';
+import { HUMAS_WHATSAPP } from '@/src/lib/constants';
 
 const mockHeaders = vi.mocked(headers);
 const mockGetDb = vi.mocked(getDb);
 const mockGetSnapClient = vi.mocked(getSnapClient);
 const mockCancelMidtrans = vi.mocked(cancelMidtransTransaction);
 
-let mockSql: ReturnType<typeof vi.fn>;
+type MockSql = ReturnType<typeof vi.fn> & {
+  transaction: ReturnType<typeof vi.fn>;
+};
 
-function setFormData(entries: Record<string, string>): FormData {
+let mockSql: MockSql;
+
+function setFormData(entries: Record<string, string | boolean>): FormData {
   const fd = new FormData();
   for (const [k, v] of Object.entries(entries)) {
-    fd.append(k, v);
+    fd.append(k, String(v));
   }
   return fd;
 }
@@ -40,7 +45,7 @@ beforeEach(() => {
 
   mockHeaders.mockResolvedValue(new Headers({ 'x-forwarded-for': '192.168.1.1' }));
 
-  mockSql = vi.fn();
+  mockSql = vi.fn() as MockSql;
   mockSql.mockResolvedValue([]);
   mockSql.transaction = vi.fn().mockResolvedValue([]);
   mockGetDb.mockReturnValue(mockSql as unknown as ReturnType<typeof getDb>);
@@ -60,7 +65,7 @@ describe('submitAspirasi', () => {
 
   it('should submit aspirasi successfully with routing', async () => {
     mockSql.mockResolvedValueOnce([
-      { assigned_to: 'Staf Ahli Suryono (Dapil 1)', staff_phone: '6281111111111' },
+      { assigned_to: 'Staf Ahli Suryono (Dapil 1)', staff_phone: HUMAS_WHATSAPP },
     ]);
     mockSql.mockResolvedValueOnce([]);
 
@@ -68,7 +73,7 @@ describe('submitAspirasi', () => {
 
     expect(result.success).toBe(true);
     expect(result.routing).toBe('Staf Ahli Suryono (Dapil 1)');
-    expect(result.staff_phone).toBe('6281111111111');
+    expect(result.staff_phone).toBe(HUMAS_WHATSAPP);
   });
 
   it('should fall back to default routing when kecamatan is unmapped', async () => {
@@ -115,8 +120,22 @@ describe('submitKta', () => {
   const validEntries = {
     nama_lengkap: 'Siti Aisyah',
     nik: '3520014501010002',
-    nomor_whatsapp: '6285234567890',
+    tempat_lahir: 'Pamekasan',
+    tanggal_lahir: '01/01/1990',
+    jenis_kelamin: 'PEREMPUAN',
+    golongan_darah: 'O',
     kecamatan: 'Larangan',
+    kelurahan_desa: 'Larangan',
+    alamat_ktp: 'Jl. Contoh No. 1',
+    rt: '001',
+    rw: '002',
+    agama: 'ISLAM',
+    status_perkawinan: 'BELUM_KAWIN',
+    pekerjaan: 'Guru/Dosen',
+    pendidikan_terakhir: 'S1/D4',
+    nomor_whatsapp: '6285234567890',
+    not_committee: true,
+    agree: true,
   };
 
   it('should submit KTA registration successfully', async () => {
@@ -139,7 +158,7 @@ describe('submitKta', () => {
 
   it('should return error on invalid NIK', async () => {
     const result = await submitKta(
-      setFormData({ ...validEntries, nik: '1111111111111111' }),
+      setFormData({ ...validEntries, nik: '1011111111111111' }),
     );
 
     expect(result.success).toBe(false);

@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import SafeImage from '@/src/components/SafeImage';
+import { HUMAS_WHATSAPP } from '@/src/lib/constants';
 
 
 function useHighContrast() {
@@ -31,7 +32,7 @@ const SOSMED = [
   { label: 'X / Twitter', href: '#', icon: '🐦' },
   { label: 'Facebook', href: '#', icon: '📘' },
   { label: 'Telegram', href: '#', icon: '✈' },
-  { label: 'WhatsApp', href: 'https://wa.me/6284444444444', icon: '💬' },
+  { label: 'WhatsApp', href: `https://wa.me/${HUMAS_WHATSAPP}`, icon: '💬' },
 ];
 
 export default function Footer() {
@@ -45,14 +46,14 @@ export default function Footer() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
             <div>
               <div className="flex items-center gap-3 mb-2">
-                <Image src="/icons/icon-yellow.svg" alt="Logo PKS" width={36} height={36} className="shrink-0" />
+                <SafeImage src="/icons/icon-yellow.svg" alt="Logo PKS" width={36} height={36} className="shrink-0" />
                 <p className="font-bold mb-0">DPD PKS Pamekasan</p>
               </div>
               <p className="text-sm opacity-80">Dewan Pengurus Daerah PKS Kabupaten Pamekasan.</p>
             </div>
             <div>
               <p className="font-bold mb-2">Hubungi Kami</p>
-              <p className="text-sm">WA: +62 844-4444-4444</p>
+              <p className="text-sm">WA: +62 877-5060-6576</p>
               <p className="text-sm">Email: humas@pkspamekasan.id</p>
             </div>
             <div>
@@ -78,7 +79,7 @@ export default function Footer() {
           <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
             {/* Logo + Nama */}
             <div className="flex items-center gap-4">
-              <Image src="/icons/icon-192.svg" alt="Logo PKS" width={48} height={48} className="shrink-0" />
+              <SafeImage src="/icons/icon-192.svg" alt="Logo PKS" width={48} height={48} className="shrink-0" />
               <div>
                 <p className="font-bold text-[1.125em]">DPD PKS Kabupaten Pamekasan</p>
                 <p className="text-sm text-orange-100">Dewan Pengurus Daerah Partai Keadilan Sejahtera</p>
@@ -119,12 +120,12 @@ export default function Footer() {
                 <li className="flex items-center gap-2">
                   <span aria-hidden="true">📱</span>
                   <a
-                    href="https://wa.me/6284444444444"
+                    href={`https://wa.me/${HUMAS_WHATSAPP}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="hover:text-orange-400 transition focus:outline-none focus:ring-4 focus:ring-orange-500/50 rounded px-1"
                   >
-                    +62 844-4444-4444 (WhatsApp)
+                    +62 877-5060-6576 (WhatsApp)
                   </a>
                 </li>
                 <li className="flex items-center gap-2">

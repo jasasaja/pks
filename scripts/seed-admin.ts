@@ -48,9 +48,8 @@ async function seedAdmin() {
 
   console.log('✅ Admin user berhasil dibuat:');
   console.log(`   Email: ${adminEmail}`);
-  console.log(`   Password: ${adminPassword}`);
   console.log('');
-  console.log('⚠️  PENTING: Ganti password ini setelah login pertama!');
+  console.log('⚠️  Password tidak ditampilkan. Simpan password dari ADMIN_SEED_PASSWORD di tempat aman.');
 }
 
 seedAdmin().catch((err) => {

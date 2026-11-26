@@ -7,6 +7,18 @@ import { createBeritaSchema, updateBeritaSchema, deleteBeritaSchema } from '@/sr
 import { slugify } from '@/src/lib/utils';
 import { getSession } from '@/src/lib/auth-helpers';
 
+function stripHtml(html: string): string {
+  return html.replace(/<[^>]*>/g, '');
+}
+
+function generateExcerpt(content: string, maxLength = 150): string {
+  const text = stripHtml(content).trim();
+  if (text.length <= maxLength) return text;
+  const truncated = text.slice(0, maxLength);
+  const lastSpace = truncated.lastIndexOf(' ');
+  return (lastSpace > 0 ? truncated.slice(0, lastSpace) : truncated) + '...';
+}
+
 async function syncTags(sql: ReturnType<typeof getDb>, beritaId: string, tagsStr: string) {
   const tagNames = tagsStr
     .split(',')
@@ -40,15 +52,16 @@ export async function createBerita(formData: FormData) {
     const data = parseFormData(formData, createBeritaSchema);
     const title = data.title;
     const content = data.content;
-    const excerpt = data.excerpt || null;
+    const excerpt = data.excerpt || generateExcerpt(content);
     const image_url = data.image_url || null;
     const author = data.author || 'Humas DPD PKS Pamekasan';
+    const is_featured = data.is_featured;
 
     const slug = slugify(title);
     const sql = getDb();
     const inserted = await sql`
-      INSERT INTO berita (title, slug, content, excerpt, image_url, author)
-      VALUES (${title}, ${slug}, ${content}, ${excerpt}, ${image_url}, ${author})
+      INSERT INTO berita (title, slug, content, excerpt, image_url, author, is_featured)
+      VALUES (${title}, ${slug}, ${content}, ${excerpt}, ${image_url}, ${author}, ${is_featured})
       RETURNING id
     ` as { id: string }[];
 
@@ -73,9 +86,10 @@ export async function updateBerita(formData: FormData) {
     const id = data.id;
     const title = data.title;
     const content = data.content;
-    const excerpt = data.excerpt || null;
+    const excerpt = data.excerpt || generateExcerpt(content);
     const image_url = data.image_url || null;
     const author = data.author || 'Humas DPD PKS Pamekasan';
+    const is_featured = data.is_featured;
 
     const slug = slugify(title);
     const sql = getDb();
@@ -83,7 +97,8 @@ export async function updateBerita(formData: FormData) {
       UPDATE berita
       SET title = ${title}, slug = ${slug}, content = ${content},
           excerpt = ${excerpt}, image_url = ${image_url},
-          author = ${author}, updated_at = CURRENT_TIMESTAMP
+          author = ${author}, is_featured = ${is_featured},
+          updated_at = CURRENT_TIMESTAMP
       WHERE id = ${id}
     `;
 

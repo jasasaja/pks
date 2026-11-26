@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import SafeImage from '@/src/components/SafeImage';
 import DarkModeToggle from './DarkModeToggle';
 
 type MegaGroup = {
@@ -162,7 +162,7 @@ export default function Header() {
             className={`flex items-center gap-3 font-extrabold text-[1.125em] focus:outline-none focus:ring-4 rounded px-2 py-1 ${linkClass}`}
             aria-label="Beranda Dewan Pengurus Daerah PKS Kabupaten Pamekasan"
           >
-            <Image src="/icons/icon-192.svg" alt="Logo PKS" width={36} height={36} className="shrink-0" />
+            <SafeImage src="/icons/icon-192.svg" alt="Logo PKS" width={36} height={36} className="shrink-0" />
             <span className="hidden lg:inline">DPD PKS Kabupaten Pamekasan</span>
             <span className="hidden sm:inline lg:hidden">DPD PKS Kab. Pamekasan</span>
             <span className="sm:hidden">DPD PKS Pamekasan</span>

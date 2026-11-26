@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { UploadButton } from '@uploadthing/react';
@@ -9,6 +9,7 @@ import { createBerita, deleteBerita } from '@/src/app/actions/cms/berita';
 import type { OurFileRouter } from '@/src/lib/uploadthing';
 import ConfirmModal from '@/src/components/ConfirmModal';
 import LoadingOverlay from '@/src/components/LoadingOverlay';
+import TiptapEditor from '@/src/components/richtext/TiptapEditor';
 
 export function BeritaForm() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -19,10 +20,18 @@ export function BeritaForm() {
     handleSubmit,
     reset,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<CreateBeritaInput>({
     resolver: zodResolver(createBeritaSchema),
+    defaultValues: { content: '', is_featured: false },
   });
+
+  const contentValue = watch('content');
+
+  const handleContentChange = useCallback((html: string) => {
+    setValue('content', html, { shouldValidate: true });
+  }, [setValue]);
 
   async function onSubmit(data: CreateBeritaInput) {
     setPending(true);
@@ -34,12 +43,15 @@ export function BeritaForm() {
     if (data.author) formData.set('author', data.author);
     if (data.image_url) formData.set('image_url', data.image_url);
     if (data.excerpt) formData.set('excerpt', data.excerpt);
+    formData.set('is_featured', data.is_featured ? 'true' : 'false');
 
     const result = await createBerita(formData);
 
     if (result.success) {
       setMessage({ type: 'success', text: result.message || 'Berhasil disimpan.' });
       reset();
+      setValue('content', '');
+      setValue('is_featured', false);
     } else {
       setMessage({ type: 'error', text: result.error || 'Gagal menyimpan.' });
     }
@@ -106,11 +118,20 @@ export function BeritaForm() {
           {errors.excerpt && <p className="text-red-600 text-xs mt-1">{errors.excerpt.message}</p>}
         </div>
         <div>
-          <label htmlFor="content" className="block text-sm font-medium text-gray-700 mb-1">Konten *</label>
-          <textarea id="content" rows={10} disabled={pending} {...register('content')}
-            className="block w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono" />
-          {errors.content && <p className="text-red-600 text-xs mt-1">{errors.content.message}</p>}
+          <label className="block text-sm font-medium text-gray-700 mb-1">Konten *</label>
+          <TiptapEditor
+            content={contentValue || ''}
+            onChange={handleContentChange}
+            disabled={pending}
+            error={errors.content?.message}
+            placeholder="Tulis konten berita di sini..."
+          />
         </div>
+        <label className="flex items-center gap-3 min-h-[44px] px-4 py-2 rounded-lg border border-gray-200 bg-gray-50 cursor-pointer hover:bg-gray-100 transition-colors">
+          <input type="checkbox" id="is_featured" disabled={pending} {...register('is_featured')}
+            className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+          <span className="text-sm font-medium text-gray-700">Tampilkan sebagai berita pilihan</span>
+        </label>
         <button type="submit" disabled={pending}
           className="min-h-[44px] px-6 py-2 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700 disabled:opacity-50 focus:outline-none focus:ring-4 focus:ring-blue-300 transition-colors">
           {pending ? 'Menyimpan...' : 'Terbitkan Berita'}

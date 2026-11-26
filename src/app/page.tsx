@@ -43,6 +43,7 @@ interface BeritaRow {
   image_url: string | null;
   author: string;
   published_at: string;
+  is_featured: boolean;
 }
 
 async function getLatestBerita(limit: number): Promise<BeritaRow[]> {
@@ -50,7 +51,8 @@ async function getLatestBerita(limit: number): Promise<BeritaRow[]> {
 
   const sql = getDb();
   const rows = await sql`
-    SELECT id, title, slug, excerpt, image_url, author, published_at
+    SELECT id, title, slug, excerpt, image_url, author, published_at,
+           COALESCE((to_jsonb(berita)->>'is_featured')::boolean, false) AS is_featured
     FROM berita ORDER BY published_at DESC LIMIT ${limit}
   `;
   return rows as BeritaRow[];
@@ -59,8 +61,11 @@ async function getLatestBerita(limit: number): Promise<BeritaRow[]> {
 export default async function HomePage() {
   const allBerita = await getLatestBerita(15);
   const heroBerita = allBerita.slice(0, 5);
-  const featuredBerita = allBerita.slice(5, 8);
-  const latestBerita = allBerita.slice(8);
+  const featuredBerita = allBerita.filter((berita) => berita.is_featured).slice(0, 3);
+  const latestBerita = allBerita
+    .slice(5)
+    .filter((berita) => !featuredBerita.some((featured) => featured.id === berita.id))
+    .slice(0, 7);
 
   return (
     <main className="min-h-screen">

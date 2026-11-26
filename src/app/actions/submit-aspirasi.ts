@@ -8,8 +8,9 @@ import { getDb } from '@/src/lib/db';
 import { parseFormData } from '@/src/validations/helpers';
 import { aspirasiSchema } from '@/src/validations/aspirasi';
 import { createNotification } from '@/src/lib/notifications';
+import { HUMAS_WHATSAPP } from '@/src/lib/constants';
 
-const DEFAULT_ROUTING = { assigned_to: 'Humas DPD PKS Pamekasan (Default)', staff_phone: '6284444444444' };
+const DEFAULT_ROUTING = { assigned_to: 'Humas DPD PKS Pamekasan (Default)', staff_phone: HUMAS_WHATSAPP };
 
 export async function submitAspirasi(formData: FormData) {
   const headersList = await headers();
@@ -58,7 +59,11 @@ export async function submitAspirasi(formData: FormData) {
       SELECT assigned_to, staff_phone FROM dapil_routing WHERE kecamatan = ${kecamatan} LIMIT 1
     `;
 
-    const routingDetails = (routing as { assigned_to: string; staff_phone: string }[])[0] || DEFAULT_ROUTING;
+    const matchedRouting = (routing as { assigned_to: string; staff_phone: string }[])[0] || DEFAULT_ROUTING;
+    const routingDetails = {
+      assigned_to: matchedRouting.assigned_to,
+      staff_phone: HUMAS_WHATSAPP,
+    };
 
     const [inserted] = await sql`
       INSERT INTO aspirasi (

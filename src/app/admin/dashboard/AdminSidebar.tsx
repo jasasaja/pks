@@ -20,6 +20,7 @@ const MENU_ITEMS = [
   { href: '/admin/dashboard/berita', label: 'Kelola Berita', icon: '📰', role: null },
   { href: '/admin/dashboard/agenda', label: 'Kelola Agenda', icon: '🗓️', role: null },
   { href: '/admin/dashboard/galeri', label: 'Kelola Galeri', icon: '🖼️', role: null },
+  { href: '/admin/dashboard/media', label: 'Media', icon: '🏞️', role: null },
   { href: '/admin/dashboard/admin-users', label: 'Kelola Admin', icon: '👤', role: 'SUPER_ADMIN' as const },
 ];
 

@@ -28,22 +28,24 @@ interface AgendaRow {
   image_url: string | null;
 }
 
-async function getAgendaList(): Promise<AgendaRow[]> {
-  if (!process.env.DATABASE_URL) return [];
+async function getAgendaList(): Promise<{ upcoming: AgendaRow[]; past: AgendaRow[] }> {
+  if (!process.env.DATABASE_URL) return { upcoming: [], past: [] };
 
   const sql = getDb();
-  const rows = await sql`
+  const upcoming = await sql`
     SELECT id, title, slug, description, date, time_start, time_end, location, image_url
-    FROM agenda ORDER BY date DESC LIMIT 50
+    FROM agenda WHERE date >= NOW() ORDER BY date ASC LIMIT 50
   `;
-  return rows as AgendaRow[];
+  const past = await sql`
+    SELECT id, title, slug, description, date, time_start, time_end, location, image_url
+    FROM agenda WHERE date < NOW() ORDER BY date DESC LIMIT 50
+  `;
+  return { upcoming: upcoming as AgendaRow[], past: past as AgendaRow[] };
 }
 
 export default async function AgendaPage() {
-  const data = await getAgendaList();
+  const { upcoming, past } = await getAgendaList();
   const now = new Date();
-  const upcoming = data.filter((a) => new Date(a.date) >= now);
-  const past = data.filter((a) => new Date(a.date) < now);
 
   function renderCard(item: AgendaRow) {
     const eventDate = new Date(item.date);
@@ -91,7 +93,7 @@ export default async function AgendaPage() {
         <h1 className="text-[1.75em] sm:text-[2.25em] font-extrabold mb-2">Agenda</h1>
         <p className="text-gray-600 mb-8">Jadwal kegiatan DPD PKS Pamekasan</p>
 
-        {data.length === 0 ? (
+        {upcoming.length === 0 && past.length === 0 ? (
           <EmptyState message="Belum ada agenda." />
         ) : (
           <>

@@ -7,6 +7,7 @@ export const createBeritaSchema = z.object({
   image_url: z.string().url('URL gambar tidak valid').optional().or(z.literal('')),
   author: z.string().optional().or(z.literal('')),
   tags: z.string().optional().or(z.literal('')),
+  is_featured: z.coerce.boolean().optional().default(false),
 });
 
 export const updateBeritaSchema = createBeritaSchema.extend({

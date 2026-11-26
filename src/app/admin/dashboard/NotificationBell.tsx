@@ -40,7 +40,7 @@ export default function NotificationBell({ isHighContrast = false }: Notificatio
     }
   }, []);
 
-  const connectSSE = useCallback(() => {
+  const connectSSE = useCallback(function connect() {
     if (eventSourceRef.current) return;
 
     const es = new EventSource('/api/admin/notifications/stream');
@@ -62,7 +62,7 @@ export default function NotificationBell({ isHighContrast = false }: Notificatio
     es.onerror = () => {
       es.close();
       eventSourceRef.current = null;
-      setTimeout(connectSSE, 5000);
+      setTimeout(connect, 5000);
     };
   }, []);
 

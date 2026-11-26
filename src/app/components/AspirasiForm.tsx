@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { submitAspirasi } from '@/src/app/actions/submit-aspirasi';
 import { aspirasiSchema, type AspirasiInput } from '@/src/validations/aspirasi';
 import { KECAMATAN } from '@/src/validations/index';
+import { HUMAS_WHATSAPP } from '@/src/lib/constants';
 import { useAccessibility } from '@/src/hooks/useAccessibility';
 import AccessibilityToolbar from './shared/AccessibilityToolbar';
 import FormField from './shared/FormField';
@@ -188,7 +189,7 @@ export default function AspirasiForm() {
         if (response.success) {
           setFormResult({
             routing: response.routing || 'Humas DPD PKS Pamekasan (Default)',
-            staff_phone: response.staff_phone || '6284444444444',
+            staff_phone: response.staff_phone || HUMAS_WHATSAPP,
             nama_pelapor: formData.nama_pelapor,
             kecamatan: formData.kecamatan,
             isi_aspirasi: formData.isi_aspirasi,

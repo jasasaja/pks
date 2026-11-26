@@ -256,7 +256,7 @@ export default function DonasiForm() {
           });
         } else {
           if (response.snap_redirect_url) {
-            window.location.href = response.snap_redirect_url;
+            window.location.assign(response.snap_redirect_url);
           }
         }
       } else {

@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { KATEGORI_OPTIONS, KATEGORI_BADGE } from '@/src/data/rki';
 import { useAccessibility } from '@/src/hooks/useAccessibility';
+import { HUMAS_WHATSAPP } from '@/src/lib/constants';
 import type { ModulItem, JadwalItem } from '@/src/data/rki';
 
 interface RkiClientProps {
@@ -228,7 +229,7 @@ export default function RkiClient({ modulData, jadwalData }: RkiClientProps) {
           <div className={`rounded-xl p-6 mt-8 text-center ${cardClass}`}>
             <p className="font-bold mb-3">Butuh konsultasi segera?</p>
             <a
-              href="https://wa.me/6284444444444?text=Assalamualaikum%2C%20saya%20ingin%20mendaftar%20konsultasi%20keluarga%20BIPEKA%20PKS%20Pamekasan."
+              href={`https://wa.me/${HUMAS_WHATSAPP}?text=Assalamualaikum%2C%20saya%20ingin%20mendaftar%20konsultasi%20keluarga%20BIPEKA%20PKS%20Pamekasan.`}
               target="_blank"
               rel="noopener noreferrer"
               className={`inline-flex items-center justify-center min-h-[44px] px-8 py-3 font-bold rounded-lg transition-all focus:outline-none focus:ring-4 ${
