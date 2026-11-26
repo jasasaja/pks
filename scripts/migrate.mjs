@@ -19,6 +19,7 @@ if (!databaseUrl) {
 
 const sql = neon(databaseUrl);
 const migrationDir = join(process.cwd(), 'src', 'db', 'migrations');
+const force = process.argv.includes('--force') || process.env.MIGRATE_FORCE === '1';
 
 async function main() {
   await sql`
@@ -36,7 +37,7 @@ async function main() {
     const applied = await sql`
       SELECT filename FROM schema_migrations WHERE filename = ${file}
     `;
-    if (applied.length > 0) {
+    if (applied.length > 0 && !force) {
       console.log(`skip  ${file} (sudah diterapkan)`);
       continue;
     }
@@ -51,10 +52,13 @@ async function main() {
       .filter(Boolean);
 
     for (const statement of statements) {
-      await sql.unsafe(statement);
+      await sql.query(statement);
     }
 
-    await sql`INSERT INTO schema_migrations (filename) VALUES (${file})`;
+    await sql`
+      INSERT INTO schema_migrations (filename) VALUES (${file})
+      ON CONFLICT (filename) DO UPDATE SET applied_at = CURRENT_TIMESTAMP
+    `;
     console.log(`apply ${file}`);
   }
 }

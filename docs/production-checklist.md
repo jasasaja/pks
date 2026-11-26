@@ -53,6 +53,8 @@ npm run seed:admin
 
 Jangan jalankan migration runner otomatis saat build; Vercel hanya melakukan build.
 
+Jika sebuah migrasi pernah tercatat di `schema_migrations` tetapi DDL-nya belum benar-benar terpasang, jalankan ulang dengan `npm run migrate -- --force` (semua DDL dirancang idempoten).
+
 ## 5. Deploy & smoke test
 
 1. Deploy branch `main` ke Vercel.
