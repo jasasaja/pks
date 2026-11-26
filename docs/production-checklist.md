@@ -25,8 +25,8 @@ Set di **Project Settings → Environment Variables** (Production):
 | `UPSTASH_REDIS_REST_URL` | Rate limit 3 submit/IP/24 jam |
 | `UPSTASH_REDIS_REST_TOKEN` | Server-only |
 | `NEXTAUTH_SECRET` | 64 karakter hex random |
-| `NEXTAUTH_URL` | `https://<domain-produksi>` |
-| `APP_URL` | `https://<domain-produksi>` |
+| `NEXTAUTH_URL` | `https://<project>.vercel.app` (domain final menyusul) |
+| `APP_URL` | `https://<project>.vercel.app` (domain final menyusul) |
 | `NEXT_PUBLIC_HUMAS_WHATSAPP` | `6287750606576` |
 | `UPLOADTHING_TOKEN` | Upload gambar CMS |
 | `MIDTRANS_SERVER_KEY` | Gunakan key produksi, bukan sandbox |
@@ -60,7 +60,7 @@ Jika sebuah migrasi pernah tercatat di `schema_migrations` tetapi DDL-nya belum 
 ## 5. Deploy & smoke test
 
 1. Deploy branch `main` ke Vercel.
-2. Cek domain/SSL dan `NEXTAUTH_URL` sesuai domain final. Domain `.pks.id` perlu koordinasi Humas DPW PKS Jawa Timur.
+2. Deploy pertama pakai domain default Vercel (`https://<project>.vercel.app`); `NEXTAUTH_URL` dan `APP_URL` disesuaikan dengan URL tersebut. Domain `.pks.id` perlu koordinasi Humas DPW PKS Jawa Timur, lalu canonical URL di-update.
 3. Smoke test publik: beranda, berita, agenda, galeri, profil, sowan kyai, RKI, kontak, donasi + halaman `/donasi/selesai`.
 4. Smoke test form: aspirasi (link WA ke `6287750606576`), KTA (NIK terenkripsi), donasi sandbox → produksi.
 5. Smoke test admin: login, berita featured, media upload, SSE notifikasi, export CSV.
