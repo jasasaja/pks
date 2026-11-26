@@ -45,6 +45,8 @@ npm run migrate
 npm run seed:admin
 ```
 
+Status: **sudah dijalankan** ke Neon production pada 2026-11-26 (migrasi di-`force` setelah perbaikan runner); `seed:admin` skip karena admin sudah ada.
+
 `npm run migrate` menerapkan semua file di `src/db/migrations/` secara idempoten dan mencatatnya di tabel `schema_migrations`:
 
 - `002_kta_extended.sql`
@@ -67,7 +69,8 @@ Jika sebuah migrasi pernah tercatat di `schema_migrations` tetapi DDL-nya belum 
 
 ## 6. Risiko & utang teknis yang belum dikerjakan
 
-- `npm audit --omit=dev`: 2 critical (`next`, `next-auth`) + 15 high. Upgrade Next ke 16 melanggar aturan stack "Next.js 15 wajib" di `rulesteering.md` — perlu keputusan.
+- `npm audit --omit=dev`: **0 critical** setelah `next` → 15.5.29 dan `next-auth` → 4.24.15. Masih ada 15 high, sebagian besar dependensi transitif (`uploadthing`, `tiptap`, `zod`, `sharp`, dll.). Perlu evaluasi terpisah; tidak di-force agar stack tetap Next.js 15 sesuai `rulesteering.md`.
+- Upgrade Next.js 16 sempat dipertimbangkan tetapi dibatalkan: patch 15.5.29 menutup semua advisory Next.js yang dilaporkan audit.
 - Validasi NIK belum checksum (WP 1.2).
 - Pagination daftar publik belum diimplementasikan (WP 5.3).
 - Beberapa `<img>` mentah di form/detail admin KTA (WP 5.6).
