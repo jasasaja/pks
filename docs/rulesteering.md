@@ -87,6 +87,11 @@ NEXT_PUBLIC_MIDTRANS_CLIENT_KEY=
 - Bahasa Indonesia untuk commit messages
 - Satu fitur = satu commit
 - Branch: main (production), develop (staging)
+- Branch kerja dibuat dari branch dasar dengan awalan:
+  - `fitur/<nama-singkat>` untuk fitur baru
+  - `perbaikan/<nama-singkat>` untuk perbaikan bug atau keamanan
+  - `docs/<nama-singkat>` untuk dokumentasi
+- Merge ke branch dasar hanya setelah audit lulus
 
 ## 10. 4 aturan disiplin:
 🧠 Think before coding
