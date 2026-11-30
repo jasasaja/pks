@@ -1,5 +1,6 @@
 'use server';
 
+import { requireSession } from '@/src/lib/auth-helpers';
 import { getDb } from '@/src/lib/db';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -11,6 +12,7 @@ const updateSchema = z.object({
 });
 
 export async function updateKtaStatus(formData: FormData) {
+  await requireSession();
   const parsed = updateSchema.safeParse({
     id: formData.get('id'),
     status: formData.get('status'),
