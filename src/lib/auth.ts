@@ -3,6 +3,9 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import bcrypt from 'bcryptjs';
 import { loginSchema } from '@/src/validations/cms/login';
 import { getDb } from '@/src/lib/db';
+import { consumeRateLimit } from '@/src/lib/rate-limit';
+
+export const DUMMY_PASSWORD_HASH = '$2a$12$b/iTyo5zNb/PcAzy32o.O.3WAP6zjPBjGpvDRaSc5KWkAK5CI52na';
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -12,12 +15,27 @@ export const authOptions: NextAuthOptions = {
         email: { label: 'Email', type: 'email', placeholder: 'admin@pkspamekasan.id' },
         password: { label: 'Password', type: 'password' },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         const parsed = loginSchema.safeParse(credentials);
         if (!parsed.success) {
           throw new Error('Email dan password wajib diisi.');
         }
         const { email, password } = parsed.data;
+
+        const rawForwardedFor = req.headers?.['x-forwarded-for'];
+        const forwardedFor = Array.isArray(rawForwardedFor)
+          ? rawForwardedFor[0]
+          : typeof rawForwardedFor === 'string'
+            ? rawForwardedFor.split(',')[0]
+            : '';
+        const ipAddress = forwardedFor?.trim() || 'unknown';
+
+        const isEmailAllowed = await consumeRateLimit('login:email', email.trim().toLowerCase(), 5, '15 m');
+        const isIpAllowed = await consumeRateLimit('login:ip', ipAddress, 15, '15 m');
+
+        if (!isEmailAllowed || !isIpAllowed) {
+          throw new Error('Terlalu banyak percobaan. Coba lagi dalam 15 menit.');
+        }
 
         const sql = getDb();
 
@@ -29,11 +47,8 @@ export const authOptions: NextAuthOptions = {
         ` as { id: number; nama: string; email: string; password_hash: string; role: string; is_active: boolean }[];
 
         if (!user) {
+          await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
           throw new Error('Email atau password salah.');
-        }
-
-        if (!user.is_active) {
-          throw new Error('Akun Anda telah dinonaktifkan. Hubungi Super Admin.');
         }
 
         const isPasswordValid = await bcrypt.compare(password, user.password_hash);
@@ -42,7 +57,10 @@ export const authOptions: NextAuthOptions = {
           throw new Error('Email atau password salah.');
         }
 
-        // Update last_login
+        if (!user.is_active) {
+          throw new Error('Akun Anda telah dinonaktifkan. Hubungi Super Admin.');
+        }
+
         await getDb()`
           UPDATE admin_users SET last_login = CURRENT_TIMESTAMP WHERE id = ${user.id}
         `;
@@ -58,7 +76,7 @@ export const authOptions: NextAuthOptions = {
   ],
   session: {
     strategy: 'jwt',
-    maxAge: 8 * 60 * 60, // 8 jam
+    maxAge: 8 * 60 * 60,
   },
   callbacks: {
     async jwt({ token, user }) {
