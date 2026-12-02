@@ -57,7 +57,6 @@ beforeEach(() => {
 describe('submitAspirasi', () => {
   const validEntries = {
     nama_pelapor: 'Budi Santoso',
-    nik: '3520010101010001',
     nomor_whatsapp: '6281234567890',
     kecamatan: 'Pamekasan',
     isi_aspirasi: 'Saya ingin melaporkan...',
@@ -88,13 +87,39 @@ describe('submitAspirasi', () => {
     expect(result.routing).toBe('Humas DPD PKS Pamekasan (Default)');
   });
 
-  it('should return error on validation failure', async () => {
+  it('should submit aspirasi successfully without a NIK field', async () => {
+    mockSql.mockResolvedValueOnce([]);
+    mockSql.mockResolvedValueOnce([]);
+
     const result = await submitAspirasi(
-      setFormData({ ...validEntries, nik: '123' }),
+      setFormData({
+        nama_pelapor: 'Budi Santoso',
+        nomor_whatsapp: '6281234567890',
+        kecamatan: 'Pamekasan',
+        isi_aspirasi: 'Saya ingin melaporkan...',
+      }),
     );
 
-    expect(result.success).toBe(false);
-    expect(result.error).toContain('NIK harus berupa tepat 16 digit angka');
+    expect(result.success).toBe(true);
+  });
+
+  it('should not include nik_encrypted in the aspirasi INSERT statement', async () => {
+    mockSql.mockResolvedValueOnce([]);
+    mockSql.mockResolvedValueOnce([]);
+
+    const result = await submitAspirasi(setFormData(validEntries));
+
+    expect(result.success).toBe(true);
+
+    const insertCall = mockSql.mock.calls.find((call) =>
+      Array.isArray(call[0]) && call[0].join('').includes('INSERT INTO aspirasi')
+    );
+
+    expect(insertCall).toBeDefined();
+    const insertStatement = (insertCall?.[0] as TemplateStringsArray).join('');
+    expect(insertStatement).not.toContain('nik_encrypted');
+    expect(insertStatement).not.toContain('iv_nik');
+    expect(insertStatement).not.toContain('tag_nik');
   });
 
   it('should return error on missing required field', async () => {

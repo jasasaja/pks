@@ -24,14 +24,15 @@ export default function KebijakanPrivasiPage() {
             <h2 className="text-[1.25em] font-bold mb-2">1. Pengumpulan Data</h2>
             <p>
               Kami mengumpulkan data pribadi yang Anda berikan secara sukarela melalui formulir di portal ini,
-              termasuk nama, nomor WhatsApp, NIK, alamat kecamatan, serta isi aspirasi atau permohonan KTA.
+              termasuk nama, nomor WhatsApp, alamat kecamatan, serta isi aspirasi atau permohonan KTA.
+              Khusus permohonan KTA, kami juga mengumpulkan Nomor Induk Kependudukan (NIK).
             </p>
           </section>
 
           <section>
             <h2 className="text-[1.25em] font-bold mb-2">2. Enkripsi Data Sensitif</h2>
             <p>
-              Nomor Induk Kependudukan (NIK) Anda dienkripsi menggunakan algoritma AES-256-GCM sebelum
+              Nomor Induk Kependudukan (NIK) pada permohonan KTA dienkripsi menggunakan algoritma AES-256-GCM sebelum
               disimpan ke dalam database. Data enkripsi disimpan secara terpisah dan tidak dapat dibaca oleh
               pihak yang tidak berwenang.
             </p>

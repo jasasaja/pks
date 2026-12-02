@@ -1,7 +1,6 @@
 'use server';
 
 import { headers } from 'next/headers';
-import { encryptData } from '@/src/lib/crypto';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 import { getDb } from '@/src/lib/db';
@@ -49,9 +48,7 @@ export async function submitAspirasi(formData: FormData) {
       }
     }
 
-    const { nama_pelapor, nik, nomor_whatsapp, kecamatan, isi_aspirasi } = parseFormData(formData, aspirasiSchema);
-
-    const { ciphertext: nik_encrypted, iv: iv_nik, tag: tag_nik } = encryptData(nik);
+    const { nama_pelapor, nomor_whatsapp, kecamatan, isi_aspirasi } = parseFormData(formData, aspirasiSchema);
 
     const sql = getDb();
 
@@ -68,9 +65,6 @@ export async function submitAspirasi(formData: FormData) {
     const [inserted] = await sql`
       INSERT INTO aspirasi (
         nama_pelapor,
-        nik_encrypted,
-        iv_nik,
-        tag_nik,
         nomor_whatsapp,
         kecamatan,
         isi_aspirasi,
@@ -79,9 +73,6 @@ export async function submitAspirasi(formData: FormData) {
         ip_address
       ) VALUES (
         ${nama_pelapor},
-        ${nik_encrypted},
-        ${iv_nik},
-        ${tag_nik},
         ${nomor_whatsapp},
         ${kecamatan},
         ${isi_aspirasi},
