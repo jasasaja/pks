@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
+import { addUniqueNotification } from '@/src/lib/notification-list';
 
 interface Notification {
   id: string;
@@ -24,13 +25,16 @@ export default function NotificationBell({ isHighContrast = false }: Notificatio
   const [loading, setLoading] = useState(true);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
+  const knownIdsRef = useRef<Set<string>>(new Set());
 
   const fetchInitial = useCallback(async () => {
     try {
       const res = await fetch('/api/admin/notifications?limit=10');
       if (res.ok) {
         const data = await res.json();
-        setNotifications(data.notifications || []);
+        const initialNotifications: Notification[] = data.notifications || [];
+        knownIdsRef.current = new Set(initialNotifications.map((notif) => notif.id));
+        setNotifications(initialNotifications);
         setUnreadCount(data.unread || 0);
       }
     } catch (err) {
@@ -51,7 +55,15 @@ export default function NotificationBell({ isHighContrast = false }: Notificatio
         const parsed = JSON.parse(event.data);
         if (parsed.type === 'notification') {
           const notif = parsed.data as Notification;
-          setNotifications((prev) => [notif, ...prev].slice(0, 50));
+          if (knownIdsRef.current.has(notif.id)) return;
+
+          knownIdsRef.current.add(notif.id);
+          if (knownIdsRef.current.size > 200) {
+            const oldest = knownIdsRef.current.values().next().value;
+            if (oldest !== undefined) knownIdsRef.current.delete(oldest);
+          }
+
+          setNotifications((prev) => addUniqueNotification(prev, notif));
           setUnreadCount((prev) => prev + 1);
         }
       } catch {
