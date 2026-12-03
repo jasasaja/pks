@@ -22,47 +22,6 @@ interface FormResult {
   isi_aspirasi: string;
 }
 
-function NIKField({
-  value,
-  error,
-  highContrast,
-  register,
-}: {
-  value: string | undefined;
-  error?: string;
-  highContrast?: boolean;
-  register: ReturnType<typeof useForm<AspirasiInput>>['register'];
-}) {
-  return (
-    <div className="space-y-2">
-      <label htmlFor="nik" className="block font-bold">
-        NIK (16 Digit)
-      </label>
-      <input
-        type="text"
-        id="nik"
-        inputMode="numeric"
-        maxLength={16}
-        className={
-          highContrast
-            ? 'w-full min-h-[44px] px-4 rounded outline-none transition-all bg-[#000000] border-2 border-[#FFFF00] text-[#FFFF00] focus:ring-[#FFFF00] focus:border-[#FFFF00]'
-            : `w-full min-h-[44px] px-4 rounded outline-none transition-all bg-white border-2 ${error ? 'border-red-500' : 'border-gray-300'} focus:border-blue-500 focus:ring-blue-200 text-gray-900`
-        }
-        {...register('nik')}
-      />
-      <div className="flex items-center gap-2 text-xs mt-1">
-        <span className={highContrast ? 'text-[#FFFF00]' : 'text-gray-500'}>
-          {(value || '').length}/16 digit
-        </span>
-        {(value || '').length === 16 && !error && (
-          <span className={highContrast ? 'text-[#FFFF00]' : 'text-green-600'}>✓ NIK valid</span>
-        )}
-        {error && <span className="text-red-500">{error}</span>}
-      </div>
-    </div>
-  );
-}
-
 function PhoneField({
   value,
   error,
@@ -161,7 +120,6 @@ export default function AspirasiForm() {
     mode: 'onChange',
   });
 
-  const nikValue = useWatch({ control, name: 'nik' });
   const phoneValue = useWatch({ control, name: 'nomor_whatsapp' });
 
   const cardClass = isHighContrast
@@ -180,7 +138,6 @@ export default function AspirasiForm() {
       try {
         const fd = new FormData();
         fd.set('nama_pelapor', formData.nama_pelapor);
-        fd.set('nik', formData.nik);
         fd.set('nomor_whatsapp', formData.nomor_whatsapp);
         fd.set('kecamatan', formData.kecamatan);
         fd.set('isi_aspirasi', formData.isi_aspirasi);
@@ -239,13 +196,6 @@ export default function AspirasiForm() {
                 error={errors.nama_pelapor?.message}
                 highContrast={isHighContrast}
                 {...register('nama_pelapor')}
-              />
-
-              <NIKField
-                value={nikValue}
-                error={errors.nik?.message}
-                highContrast={isHighContrast}
-                register={register}
               />
 
               <PhoneField
