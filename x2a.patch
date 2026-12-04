@@ -1,0 +1,309 @@
+From 025a39bca4c7ca32eda3c3f4af3ffa70a84f8c79 Mon Sep 17 00:00:00 2001
+From: JASASAJA <288894731+jasasaja@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 19:13:36 +0700
+Subject: [PATCH] Amankan login admin dengan rate limit dan perbaiki urutan
+ validasi
+
+---
+ src/__tests__/auth-login.test.ts | 171 +++++++++++++++++++++++++++++++
+ src/lib/auth.ts                  |  32 ++++--
+ src/lib/rate-limit.ts            |  30 ++++++
+ 3 files changed, 226 insertions(+), 7 deletions(-)
+ create mode 100644 src/__tests__/auth-login.test.ts
+ create mode 100644 src/lib/rate-limit.ts
+
+diff --git a/src/__tests__/auth-login.test.ts b/src/__tests__/auth-login.test.ts
+new file mode 100644
+index 0000000..dbf3b61
+--- /dev/null
++++ b/src/__tests__/auth-login.test.ts
+@@ -0,0 +1,171 @@
++import type { MockInstance } from 'vitest';
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++
++const { mockLimit, mockCompare, mockRatelimit, mockSlidingWindow } = vi.hoisted(() => ({
++  mockLimit: vi.fn(),
++  mockCompare: vi.fn(),
++  mockRatelimit: vi.fn(),
++  mockSlidingWindow: vi.fn(),
++}));
++
++vi.mock('@upstash/ratelimit', () => {
++  mockRatelimit.mockImplementation(() => ({ limit: mockLimit }));
++  mockSlidingWindow.mockImplementation((limit: number, windowText: string) => ({ limit, windowText }));
++  return {
++    Ratelimit: Object.assign(mockRatelimit, { slidingWindow: mockSlidingWindow }),
++  };
++});
++
++vi.mock('@upstash/redis', () => ({
++  Redis: vi.fn(() => ({})),
++}));
++
++vi.mock('bcryptjs', () => ({
++  default: { compare: mockCompare },
++}));
++
++vi.mock('@/src/lib/db', () => ({
++  getDb: vi.fn(),
++}));
++
++import { getDb } from '@/src/lib/db';
++import { authOptions, DUMMY_PASSWORD_HASH } from '@/src/lib/auth';
++
++type LoginCredentials = { email: string; password: string };
++type LoginRequest = { headers?: Record<string, unknown> };
++type LoginResult = { id: string; name: string; email: string; role: string };
++type Authorize = (credentials: LoginCredentials, req: LoginRequest) => Promise<LoginResult | null>;
++
++const authorize = (authOptions.providers[0] as unknown as { options: { authorize: Authorize } }).options.authorize;
++const mockGetDb = vi.mocked(getDb);
++
++const credentials: LoginCredentials = { email: 'Admin@Example.com', password: 'secret123' };
++
++const activeUser = {
++  id: 1,
++  nama: 'Admin',
++  email: 'admin@example.com',
++  password_hash: 'stored-hash',
++  role: 'ADMIN',
++  is_active: true,
++};
++
++const expectedUser: LoginResult = {
++  id: '1',
++  name: 'Admin',
++  email: 'admin@example.com',
++  role: 'ADMIN',
++};
++
++function makeRequest(forwardedFor?: string | string[]): LoginRequest {
++  return forwardedFor === undefined ? { headers: {} } : { headers: { 'x-forwarded-for': forwardedFor } };
++}
++
++let mockSql: ReturnType<typeof vi.fn>;
++let warnSpy: MockInstance;
++
++beforeEach(() => {
++  vi.clearAllMocks();
++  mockLimit.mockResolvedValue({ success: true });
++  mockCompare.mockResolvedValue(true);
++  mockSql = vi.fn();
++  mockSql.mockResolvedValue([]);
++  mockGetDb.mockReturnValue(mockSql as unknown as ReturnType<typeof getDb>);
++  process.env.UPSTASH_REDIS_REST_URL = 'https://example.upstash.io';
++  process.env.UPSTASH_REDIS_REST_TOKEN = 'test-token';
++  warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
++});
++
++afterEach(() => {
++  warnSpy.mockRestore();
++  delete process.env.UPSTASH_REDIS_REST_URL;
++  delete process.env.UPSTASH_REDIS_REST_TOKEN;
++});
++
++describe('admin login authorize', () => {
++  it('should return the user when login attempts are within both limits', async () => {
++    mockSql.mockResolvedValueOnce([activeUser]);
++
++    const result = await authorize(credentials, makeRequest('192.168.1.1, 10.0.0.1'));
++
++    expect(result).toEqual(expectedUser);
++    expect(mockLimit).toHaveBeenCalledTimes(2);
++    expect(mockSlidingWindow).toHaveBeenNthCalledWith(1, 5, '15 m');
++    expect(mockSlidingWindow).toHaveBeenNthCalledWith(2, 15, '15 m');
++    expect(mockRatelimit).toHaveBeenNthCalledWith(1, expect.objectContaining({ prefix: 'login:email' }));
++    expect(mockRatelimit).toHaveBeenNthCalledWith(2, expect.objectContaining({ prefix: 'login:ip' }));
++    expect(mockLimit).toHaveBeenNthCalledWith(1, 'admin@example.com');
++    expect(mockLimit).toHaveBeenNthCalledWith(2, '192.168.1.1');
++  });
++
++  it('should reject and skip the database when the email limit is exceeded', async () => {
++    mockLimit.mockResolvedValueOnce({ success: false });
++
++    await expect(authorize(credentials, makeRequest('192.168.1.1'))).rejects.toThrow(
++      'Terlalu banyak percobaan. Coba lagi dalam 15 menit.'
++    );
++
++    expect(mockGetDb).not.toHaveBeenCalled();
++  });
++
++  it('should reject and skip the database when the IP limit is exceeded', async () => {
++    mockLimit.mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({ success: false });
++
++    await expect(authorize(credentials, makeRequest())).rejects.toThrow(
++      'Terlalu banyak percobaan. Coba lagi dalam 15 menit.'
++    );
++
++    expect(mockGetDb).not.toHaveBeenCalled();
++    expect(mockLimit).toHaveBeenNthCalledWith(2, 'unknown');
++  });
++
++  it('should compare the password with the dummy hash when the email is not registered', async () => {
++    mockSql.mockResolvedValueOnce([]);
++    mockCompare.mockResolvedValue(false);
++
++    await expect(authorize(credentials, makeRequest('192.168.1.1'))).rejects.toThrow('Email atau password salah.');
++
++    expect(mockCompare).toHaveBeenCalledWith(credentials.password, DUMMY_PASSWORD_HASH);
++    expect(DUMMY_PASSWORD_HASH).toMatch(/^\$2[aby]\$12\$/);
++  });
++
++  it('should return the generic error for an inactive account with a wrong password', async () => {
++    mockSql.mockResolvedValueOnce([{ ...activeUser, is_active: false }]);
++    mockCompare.mockResolvedValue(false);
++
++    await expect(authorize(credentials, makeRequest('192.168.1.1'))).rejects.toThrow('Email atau password salah.');
++  });
++
++  it('should return the inactive account error when the password is correct', async () => {
++    mockSql.mockResolvedValueOnce([{ ...activeUser, is_active: false }]);
++
++    await expect(authorize(credentials, makeRequest('192.168.1.1'))).rejects.toThrow(
++      'Akun Anda telah dinonaktifkan. Hubungi Super Admin.'
++    );
++  });
++
++  it('should allow login when Redis environment variables are missing', async () => {
++    delete process.env.UPSTASH_REDIS_REST_URL;
++    delete process.env.UPSTASH_REDIS_REST_TOKEN;
++    mockSql.mockResolvedValueOnce([activeUser]);
++
++    const result = await authorize(credentials, makeRequest('192.168.1.1'));
++
++    expect(result).toEqual(expectedUser);
++    expect(warnSpy).toHaveBeenCalled();
++    expect(JSON.stringify(warnSpy.mock.calls)).not.toContain(credentials.email);
++    expect(JSON.stringify(warnSpy.mock.calls)).not.toContain('192.168.1.1');
++  });
++
++  it('should allow login and warn when Redis throws an error', async () => {
++    mockLimit.mockRejectedValue(new Error('redis down'));
++    mockSql.mockResolvedValueOnce([activeUser]);
++
++    const result = await authorize(credentials, makeRequest('192.168.1.1'));
++
++    expect(result).toEqual(expectedUser);
++    expect(warnSpy).toHaveBeenCalled();
++    expect(JSON.stringify(warnSpy.mock.calls)).not.toContain(credentials.email);
++    expect(JSON.stringify(warnSpy.mock.calls)).not.toContain('192.168.1.1');
++  });
++});
+diff --git a/src/lib/auth.ts b/src/lib/auth.ts
+index 7b792ae..d7f1613 100755
+--- a/src/lib/auth.ts
++++ b/src/lib/auth.ts
+@@ -3,6 +3,9 @@ import CredentialsProvider from 'next-auth/providers/credentials';
+ import bcrypt from 'bcryptjs';
+ import { loginSchema } from '@/src/validations/cms/login';
+ import { getDb } from '@/src/lib/db';
++import { consumeRateLimit } from '@/src/lib/rate-limit';
++
++export const DUMMY_PASSWORD_HASH = '$2a$12$b/iTyo5zNb/PcAzy32o.O.3WAP6zjPBjGpvDRaSc5KWkAK5CI52na';
+ 
+ export const authOptions: NextAuthOptions = {
+   providers: [
+@@ -12,13 +15,28 @@ export const authOptions: NextAuthOptions = {
+         email: { label: 'Email', type: 'email', placeholder: 'admin@pkspamekasan.id' },
+         password: { label: 'Password', type: 'password' },
+       },
+-      async authorize(credentials) {
++      async authorize(credentials, req) {
+         const parsed = loginSchema.safeParse(credentials);
+         if (!parsed.success) {
+           throw new Error('Email dan password wajib diisi.');
+         }
+         const { email, password } = parsed.data;
+ 
++        const rawForwardedFor = req.headers?.['x-forwarded-for'];
++        const forwardedFor = Array.isArray(rawForwardedFor)
++          ? rawForwardedFor[0]
++          : typeof rawForwardedFor === 'string'
++            ? rawForwardedFor.split(',')[0]
++            : '';
++        const ipAddress = forwardedFor?.trim() || 'unknown';
++
++        const isEmailAllowed = await consumeRateLimit('login:email', email.trim().toLowerCase(), 5, '15 m');
++        const isIpAllowed = await consumeRateLimit('login:ip', ipAddress, 15, '15 m');
++
++        if (!isEmailAllowed || !isIpAllowed) {
++          throw new Error('Terlalu banyak percobaan. Coba lagi dalam 15 menit.');
++        }
++
+         const sql = getDb();
+ 
+         const [user] = await sql`
+@@ -29,20 +47,20 @@ export const authOptions: NextAuthOptions = {
+         ` as { id: number; nama: string; email: string; password_hash: string; role: string; is_active: boolean }[];
+ 
+         if (!user) {
++          await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
+           throw new Error('Email atau password salah.');
+         }
+ 
+-        if (!user.is_active) {
+-          throw new Error('Akun Anda telah dinonaktifkan. Hubungi Super Admin.');
+-        }
+-
+         const isPasswordValid = await bcrypt.compare(password, user.password_hash);
+ 
+         if (!isPasswordValid) {
+           throw new Error('Email atau password salah.');
+         }
+ 
+-        // Update last_login
++        if (!user.is_active) {
++          throw new Error('Akun Anda telah dinonaktifkan. Hubungi Super Admin.');
++        }
++
+         await getDb()`
+           UPDATE admin_users SET last_login = CURRENT_TIMESTAMP WHERE id = ${user.id}
+         `;
+@@ -58,7 +76,7 @@ export const authOptions: NextAuthOptions = {
+   ],
+   session: {
+     strategy: 'jwt',
+-    maxAge: 8 * 60 * 60, // 8 jam
++    maxAge: 8 * 60 * 60,
+   },
+   callbacks: {
+     async jwt({ token, user }) {
+diff --git a/src/lib/rate-limit.ts b/src/lib/rate-limit.ts
+new file mode 100644
+index 0000000..24cf6f8
+--- /dev/null
++++ b/src/lib/rate-limit.ts
+@@ -0,0 +1,30 @@
++import { Ratelimit, type Duration } from '@upstash/ratelimit';
++import { Redis } from '@upstash/redis';
++
++export async function consumeRateLimit(
++  prefix: string,
++  identifier: string,
++  limit: number,
++  windowText: Duration
++): Promise<boolean> {
++  const redisUrl = process.env.UPSTASH_REDIS_REST_URL || '';
++  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || '';
++
++  if (!redisUrl || !redisToken) {
++    console.warn('[RateLimit] Redis is not configured; request allowed.');
++    return true;
++  }
++
++  try {
++    const ratelimit = new Ratelimit({
++      redis: new Redis({ url: redisUrl, token: redisToken }),
++      limiter: Ratelimit.slidingWindow(limit, windowText),
++      prefix,
++    });
++    const { success } = await ratelimit.limit(identifier);
++    return success;
++  } catch {
++    console.warn('[RateLimit] Redis error; request allowed.');
++    return true;
++  }
++}
+-- 
+2.43.0
+

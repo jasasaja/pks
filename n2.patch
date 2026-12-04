@@ -1,0 +1,25 @@
+From 7c94dee307c5ff83f1ad9f9059d6945b58c5594c Mon Sep 17 00:00:00 2001
+From: JASASAJA <288894731+jasasaja@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 13:22:34 +0700
+Subject: [PATCH] Perbaiki posisi panel notifikasi agar tidak keluar viewport
+
+---
+ src/app/admin/dashboard/NotificationBell.tsx | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/app/admin/dashboard/NotificationBell.tsx b/src/app/admin/dashboard/NotificationBell.tsx
+index da3e7ab..7d92c12 100755
+--- a/src/app/admin/dashboard/NotificationBell.tsx
++++ b/src/app/admin/dashboard/NotificationBell.tsx
+@@ -165,7 +165,7 @@ export default function NotificationBell({ isHighContrast = false }: Notificatio
+       </button>
+ 
+       {isOpen && (
+-        <div className={`absolute right-0 mt-2 w-80 sm:w-96 rounded-xl shadow-2xl border z-50 max-h-[70vh] flex flex-col ${
++        <div className={`fixed inset-x-2 top-20 sm:absolute sm:left-0 sm:right-auto sm:top-auto sm:mt-2 sm:w-96 rounded-xl shadow-2xl border z-50 max-h-[70vh] flex flex-col ${
+           isHighContrast
+             ? 'bg-[#000000] border-[#FFFF00]'
+             : 'bg-white border-gray-200'
+-- 
+2.43.0
+

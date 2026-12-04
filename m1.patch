@@ -1,0 +1,23 @@
+From 79d7656250edd12594690daf914d709b50faf7b3 Mon Sep 17 00:00:00 2001
+From: JASASAJA <288894731+jasasaja@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 08:03:22 +0700
+Subject: [PATCH] Samakan constraint jenis_kelamin KTA dengan aplikasi
+
+---
+ src/db/migrations/005_kta_jenis_kelamin_check.sql | 4 ++++
+ 1 file changed, 4 insertions(+)
+ create mode 100644 src/db/migrations/005_kta_jenis_kelamin_check.sql
+
+diff --git a/src/db/migrations/005_kta_jenis_kelamin_check.sql b/src/db/migrations/005_kta_jenis_kelamin_check.sql
+new file mode 100644
+index 0000000..a1f7405
+--- /dev/null
++++ b/src/db/migrations/005_kta_jenis_kelamin_check.sql
+@@ -0,0 +1,4 @@
++ALTER TABLE kta_registrations DROP CONSTRAINT IF EXISTS kta_registrations_jenis_kelamin_check;
++UPDATE kta_registrations SET jenis_kelamin = 'LAKI_LAKI' WHERE jenis_kelamin = 'L';
++UPDATE kta_registrations SET jenis_kelamin = 'PEREMPUAN' WHERE jenis_kelamin = 'P';
++ALTER TABLE kta_registrations ADD CONSTRAINT kta_registrations_jenis_kelamin_check CHECK (jenis_kelamin IN ('LAKI_LAKI', 'PEREMPUAN'));
+-- 
+2.43.0
+

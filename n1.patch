@@ -1,0 +1,299 @@
+From 1afc656a4535198bbae554c2ec3e1c59e22ec52c Mon Sep 17 00:00:00 2001
+From: JASASAJA <288894731+jasasaja@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 20:27:33 +0700
+Subject: [PATCH] Perbaiki notifikasi SSE terkirim berulang
+
+---
+ src/__tests__/notification-list.test.ts       | 36 ++++++++++++
+ src/__tests__/notification-stream.test.ts     | 49 ++++++++++++++++
+ src/app/admin/dashboard/NotificationBell.tsx  | 16 +++++-
+ .../api/admin/notifications/stream/route.ts   | 26 +++------
+ src/lib/notification-list.ts                  | 12 ++++
+ src/lib/notification-stream.ts                | 57 +++++++++++++++++++
+ 6 files changed, 175 insertions(+), 21 deletions(-)
+ create mode 100644 src/__tests__/notification-list.test.ts
+ create mode 100644 src/__tests__/notification-stream.test.ts
+ create mode 100644 src/lib/notification-list.ts
+ create mode 100644 src/lib/notification-stream.ts
+
+diff --git a/src/__tests__/notification-list.test.ts b/src/__tests__/notification-list.test.ts
+new file mode 100644
+index 0000000..d43ea55
+--- /dev/null
++++ b/src/__tests__/notification-list.test.ts
+@@ -0,0 +1,36 @@
++import { describe, expect, it } from 'vitest';
++import { addUniqueNotification } from '@/src/lib/notification-list';
++
++type TestNotification = {
++  id: string;
++  title: string;
++};
++
++const makeNotification = (id: string): TestNotification => ({ id, title: id });
++
++describe('addUniqueNotification', () => {
++  it('returns the previous list when the id already exists', () => {
++    const prev = [makeNotification('a'), makeNotification('b')];
++    const result = addUniqueNotification(prev, makeNotification('a'));
++
++    expect(result).toBe(prev);
++  });
++
++  it('prepends a notification with a new id', () => {
++    const prev = [makeNotification('a')];
++    const result = addUniqueNotification(prev, makeNotification('b'));
++
++    expect(result.map((notif) => notif.id)).toEqual(['b', 'a']);
++  });
++
++  it('limits the list to the newest 50 notifications', () => {
++    const prev = Array.from({ length: 50 }, (_, index) =>
++      makeNotification(`old-${index}`),
++    );
++    const result = addUniqueNotification(prev, makeNotification('new'));
++
++    expect(result).toHaveLength(50);
++    expect(result[0].id).toBe('new');
++    expect(result.some((notif) => notif.id === 'old-49')).toBe(false);
++  });
++});
+diff --git a/src/__tests__/notification-stream.test.ts b/src/__tests__/notification-stream.test.ts
+new file mode 100644
+index 0000000..7aaf16f
+--- /dev/null
++++ b/src/__tests__/notification-stream.test.ts
+@@ -0,0 +1,49 @@
++import { describe, expect, it, vi } from 'vitest';
++import { fetchNewNotifications } from '@/src/lib/notification-stream';
++
++const row = {
++  id: 'notif-1',
++  type: 'aspirasi_baru',
++  title: 'Aspirasi baru',
++  message: 'Pesan aspirasi',
++  reference_id: 'ref-1',
++  is_read: false,
++  created_at: new Date('2026-12-03T12:55:31.900Z'),
++  created_at_raw: '2026-12-03 12:55:31.900558+00',
++};
++
++const createSql = (rows: unknown[]) => vi.fn(async () => rows);
++
++describe('fetchNewNotifications', () => {
++  it('uses the full precision raw timestamp as the next cursor', async () => {
++    const sql = createSql([row]);
++    const result = await fetchNewNotifications(
++      sql,
++      '2026-12-03T12:00:00.000Z',
++      new Set<string>(),
++    );
++
++    expect(result.nextCursor).toBe('2026-12-03 12:55:31.900558+00');
++    expect(result.fresh).toHaveLength(1);
++    expect(result.fresh[0]).not.toHaveProperty('created_at_raw');
++  });
++
++  it('does not return notifications whose ids were already sent', async () => {
++    const sql = createSql([row]);
++    const sentIds = new Set<string>();
++    const first = await fetchNewNotifications(sql, '2026-12-03T12:00:00.000Z', sentIds);
++    const second = await fetchNewNotifications(sql, first.nextCursor, sentIds);
++
++    expect(first.fresh).toHaveLength(1);
++    expect(second.fresh).toEqual([]);
++  });
++
++  it('keeps the cursor unchanged when the query returns no rows', async () => {
++    const sql = createSql([]);
++    const cursor = '2026-12-03T12:00:00.000Z';
++    const result = await fetchNewNotifications(sql, cursor, new Set<string>());
++
++    expect(result.fresh).toEqual([]);
++    expect(result.nextCursor).toBe(cursor);
++  });
++});
+diff --git a/src/app/admin/dashboard/NotificationBell.tsx b/src/app/admin/dashboard/NotificationBell.tsx
+index d22b425..da3e7ab 100755
+--- a/src/app/admin/dashboard/NotificationBell.tsx
++++ b/src/app/admin/dashboard/NotificationBell.tsx
+@@ -2,6 +2,7 @@
+ 
+ import React, { useEffect, useRef, useState, useCallback } from 'react';
+ import Link from 'next/link';
++import { addUniqueNotification } from '@/src/lib/notification-list';
+ 
+ interface Notification {
+   id: string;
+@@ -24,13 +25,16 @@ export default function NotificationBell({ isHighContrast = false }: Notificatio
+   const [loading, setLoading] = useState(true);
+   const dropdownRef = useRef<HTMLDivElement>(null);
+   const eventSourceRef = useRef<EventSource | null>(null);
++  const knownIdsRef = useRef<Set<string>>(new Set());
+ 
+   const fetchInitial = useCallback(async () => {
+     try {
+       const res = await fetch('/api/admin/notifications?limit=10');
+       if (res.ok) {
+         const data = await res.json();
+-        setNotifications(data.notifications || []);
++        const initialNotifications: Notification[] = data.notifications || [];
++        knownIdsRef.current = new Set(initialNotifications.map((notif) => notif.id));
++        setNotifications(initialNotifications);
+         setUnreadCount(data.unread || 0);
+       }
+     } catch (err) {
+@@ -51,7 +55,15 @@ export default function NotificationBell({ isHighContrast = false }: Notificatio
+         const parsed = JSON.parse(event.data);
+         if (parsed.type === 'notification') {
+           const notif = parsed.data as Notification;
+-          setNotifications((prev) => [notif, ...prev].slice(0, 50));
++          if (knownIdsRef.current.has(notif.id)) return;
++
++          knownIdsRef.current.add(notif.id);
++          if (knownIdsRef.current.size > 200) {
++            const oldest = knownIdsRef.current.values().next().value;
++            if (oldest !== undefined) knownIdsRef.current.delete(oldest);
++          }
++
++          setNotifications((prev) => addUniqueNotification(prev, notif));
+           setUnreadCount((prev) => prev + 1);
+         }
+       } catch {
+diff --git a/src/app/api/admin/notifications/stream/route.ts b/src/app/api/admin/notifications/stream/route.ts
+index 8020741..eeaf6df 100755
+--- a/src/app/api/admin/notifications/stream/route.ts
++++ b/src/app/api/admin/notifications/stream/route.ts
+@@ -1,6 +1,7 @@
+ import { getServerSession } from 'next-auth';
+ import { authOptions } from '@/src/lib/auth';
+ import { getDb } from '@/src/lib/db';
++import { fetchNewNotifications } from '@/src/lib/notification-stream';
+ 
+ export const dynamic = 'force-dynamic';
+ export const runtime = 'nodejs';
+@@ -19,6 +20,7 @@ export async function GET(req: Request) {
+   const sql = getDb();
+ 
+   let lastCheck = new Date().toISOString();
++  const sentIds = new Set<string>();
+ 
+   const stream = new ReadableStream({
+     start(controller) {
+@@ -36,27 +38,13 @@ export async function GET(req: Request) {
+ 
+       const interval = setInterval(async () => {
+         try {
+-          const notifications = await sql`
+-            SELECT id, type, title, message, reference_id, is_read, created_at
+-            FROM notifications
+-            WHERE created_at > ${lastCheck}::timestamptz
+-            ORDER BY created_at ASC
+-          ` as {
+-            id: string;
+-            type: string;
+-            title: string;
+-            message: string;
+-            reference_id: string;
+-            is_read: boolean;
+-            created_at: string;
+-          }[];
++          const { fresh, nextCursor } = await fetchNewNotifications(sql, lastCheck, sentIds);
+ 
+-          if (notifications.length > 0) {
+-            for (const notif of notifications) {
+-              send(JSON.stringify({ type: 'notification', data: notif }));
+-            }
+-            lastCheck = notifications[notifications.length - 1].created_at;
++          for (const notif of fresh) {
++            send(JSON.stringify({ type: 'notification', data: notif }));
+           }
++
++          lastCheck = nextCursor;
+         } catch (err) {
+           console.error('[SSE] Polling error:', err);
+         }
+diff --git a/src/lib/notification-list.ts b/src/lib/notification-list.ts
+new file mode 100644
+index 0000000..ff1fbde
+--- /dev/null
++++ b/src/lib/notification-list.ts
+@@ -0,0 +1,12 @@
++export interface NotificationListEntry {
++  id: string;
++}
++
++export function addUniqueNotification<T extends NotificationListEntry>(
++  prev: T[],
++  notif: T,
++): T[] {
++  if (prev.some((item) => item.id === notif.id)) return prev;
++
++  return [notif, ...prev].slice(0, 50);
++}
+diff --git a/src/lib/notification-stream.ts b/src/lib/notification-stream.ts
+new file mode 100644
+index 0000000..e88017c
+--- /dev/null
++++ b/src/lib/notification-stream.ts
+@@ -0,0 +1,57 @@
++export interface NotificationPayload {
++  id: string;
++  type: string;
++  title: string;
++  message: string;
++  reference_id: string;
++  is_read: boolean;
++  created_at: string | Date;
++}
++
++interface NotificationRow extends NotificationPayload {
++  created_at_raw: string;
++}
++
++type NotificationSql = (
++  strings: TemplateStringsArray,
++  ...params: unknown[]
++) => Promise<unknown>;
++
++export async function fetchNewNotifications(
++  sql: NotificationSql,
++  cursor: string,
++  sentIds: Set<string>,
++): Promise<{ fresh: NotificationPayload[]; nextCursor: string }> {
++  const rows = (await sql`
++    SELECT id, type, title, message, reference_id, is_read, created_at, created_at::text AS created_at_raw
++    FROM notifications
++    WHERE created_at > ${cursor}::timestamptz
++    ORDER BY created_at ASC
++  `) as NotificationRow[];
++
++  const fresh: NotificationPayload[] = [];
++
++  for (const row of rows) {
++    if (sentIds.has(row.id)) continue;
++
++    fresh.push({
++      id: row.id,
++      type: row.type,
++      title: row.title,
++      message: row.message,
++      reference_id: row.reference_id,
++      is_read: row.is_read,
++      created_at: row.created_at,
++    });
++
++    sentIds.add(row.id);
++    if (sentIds.size > 200) {
++      const oldest = sentIds.values().next().value;
++      if (oldest !== undefined) sentIds.delete(oldest);
++    }
++  }
++
++  const nextCursor = rows.length > 0 ? rows[rows.length - 1].created_at_raw : cursor;
++
++  return { fresh, nextCursor };
++}
+-- 
+2.43.0
+

@@ -1,0 +1,737 @@
+From a5d6db64df8e39e488f9c3376594a6de89910350 Mon Sep 17 00:00:00 2001
+From: JASASAJA <288894731+jasasaja@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 08:45:46 +0700
+Subject: [PATCH] Perkuat webhook Midtrans: transisi status, jumlah, dan
+ paid_at
+
+---
+ src/__tests__/webhook.test.ts              | 340 ++++++++++++++++-----
+ src/app/api/midtrans/notification/route.ts | 126 +++++---
+ src/lib/donation-status.ts                 |  54 ++++
+ 3 files changed, 395 insertions(+), 125 deletions(-)
+ create mode 100644 src/lib/donation-status.ts
+
+diff --git a/src/__tests__/webhook.test.ts b/src/__tests__/webhook.test.ts
+index f922803..9f48a5f 100755
+--- a/src/__tests__/webhook.test.ts
++++ b/src/__tests__/webhook.test.ts
+@@ -1,7 +1,18 @@
+-import { describe, expect, it, vi, beforeEach } from 'vitest';
++import { beforeEach, describe, expect, it, vi } from 'vitest';
+ import crypto from 'crypto';
+ import { NextRequest } from 'next/server';
+ import { POST } from '@/src/app/api/midtrans/notification/route';
++import {
++  canTransition,
++  mapTransactionStatus,
++  type DonationStatus,
++} from '@/src/lib/donation-status';
++
++vi.mock('@/src/lib/db', () => ({
++  getDb: vi.fn(),
++}));
++
++import { getDb } from '@/src/lib/db';
+ 
+ function computeSignature(
+   orderId: string,
+@@ -18,41 +29,17 @@ function computeSignature(
+ function reconstructSql(callArgs: unknown[]): string {
+   const strings = callArgs[0] as string[];
+   const values = callArgs.slice(1);
+-  return strings.reduce((acc, str, i) => acc + str + (i < values.length ? String(values[i]) : ''), '');
++  return strings.reduce(
++    (acc, str, i) => acc + str + (i < values.length ? String(values[i]) : ''),
++    '',
++  );
+ }
+ 
+-function determineFinalStatus(
+-  transactionStatus: string,
+-  fraudStatus?: string,
+-): string {
+-  switch (transactionStatus) {
+-    case 'capture':
+-      return fraudStatus === 'accept' ? 'CAPTURE' : 'DENY';
+-    case 'settlement':
+-      return 'SETTLEMENT';
+-    case 'deny':
+-      return 'DENY';
+-    case 'cancel':
+-    case 'expire':
+-      return transactionStatus.toUpperCase();
+-    case 'refund':
+-    case 'partial_refund':
+-      return 'REFUND';
+-    default:
+-      return 'PENDING';
+-  }
+-}
+-
+-vi.mock('@/src/lib/db', () => ({
+-  getDb: vi.fn(),
+-}));
+-
+-import { getDb } from '@/src/lib/db';
+-
+ const SERVER_KEY = 'test-server-key-12345';
+ const VALID_ORDER_ID = 'DONASI-12345';
+ const VALID_STATUS_CODE = '200';
+ const VALID_GROSS_AMOUNT = '50000.00';
++const DB_AMOUNT = 50000;
+ 
+ const dbMock = vi.mocked(getDb);
+ let mockSql: ReturnType<typeof vi.fn>;
+@@ -66,15 +53,22 @@ function buildRequest(overrides: Record<string, unknown> = {}): NextRequest {
+     fraud_status: 'accept',
+     status_code: VALID_STATUS_CODE,
+     gross_amount: VALID_GROSS_AMOUNT,
+-    signature_key: computeSignature(
+-      VALID_ORDER_ID,
+-      VALID_STATUS_CODE,
+-      VALID_GROSS_AMOUNT,
+-      SERVER_KEY,
+-    ),
+   };
++  const body: Record<string, unknown> = { ...defaults, ...overrides };
++  const hasSignatureOverride = Object.prototype.hasOwnProperty.call(
++    overrides,
++    'signature_key',
++  );
++
++  if (!hasSignatureOverride) {
++    body.signature_key = computeSignature(
++      String(body.order_id ?? ''),
++      String(body.status_code ?? ''),
++      String(body.gross_amount ?? ''),
++      SERVER_KEY,
++    );
++  }
+ 
+-  const body = { ...defaults, ...overrides };
+   return new NextRequest('http://localhost/api/midtrans/notification', {
+     method: 'POST',
+     headers: { 'Content-Type': 'application/json' },
+@@ -82,6 +76,27 @@ function buildRequest(overrides: Record<string, unknown> = {}): NextRequest {
+   });
+ }
+ 
++function record(
++  status: DonationStatus | null = null,
++  transactionId: string | null = 'txn-001',
++  amount: number | string = DB_AMOUNT,
++) {
++  return [
++    {
++      midtrans_transaction_id: transactionId,
++      midtrans_status: status,
++      jumlah_donasi: amount,
++    },
++  ];
++}
++
++function prepare(selectRows: unknown[], updateRows?: unknown[]) {
++  mockSql.mockResolvedValueOnce(selectRows);
++  if (updateRows !== undefined) {
++    mockSql.mockResolvedValueOnce(updateRows);
++  }
++}
++
+ beforeEach(() => {
+   vi.restoreAllMocks();
+   process.env.MIDTRANS_SERVER_KEY = SERVER_KEY;
+@@ -93,139 +108,302 @@ beforeEach(() => {
+ 
+ describe('signature verification', () => {
+   it('should compute the correct SHA512 signature', () => {
+-    const sig = computeSignature(VALID_ORDER_ID, VALID_STATUS_CODE, VALID_GROSS_AMOUNT, SERVER_KEY);
++    const sig = computeSignature(
++      VALID_ORDER_ID,
++      VALID_STATUS_CODE,
++      VALID_GROSS_AMOUNT,
++      SERVER_KEY,
++    );
+     expect(sig).toMatch(/^[a-f0-9]{128}$/);
+     expect(sig).toBe(
+       crypto
+         .createHash('sha512')
+-        .update(`${VALID_ORDER_ID}${VALID_STATUS_CODE}${VALID_GROSS_AMOUNT}${SERVER_KEY}`)
++        .update(
++          `${VALID_ORDER_ID}${VALID_STATUS_CODE}${VALID_GROSS_AMOUNT}${SERVER_KEY}`,
++        )
+         .digest('hex'),
+     );
+   });
+ 
+-  it('should return 403 when signature does not match', async () => {
+-    const res = await POST(buildRequest({ signature_key: 'invalid-signature' }));
++  it('should return 403 when signature has a different length', async () => {
++    const res = await POST(buildRequest({ signature_key: 'short' }));
++    expect(res.status).toBe(403);
++    expect((await res.json()).error).toBe('Invalid signature');
++    expect(mockSql).not.toHaveBeenCalled();
++  });
++
++  it('should return 403 when signature has the same length but is wrong', async () => {
++    const res = await POST(buildRequest({ signature_key: '0'.repeat(128) }));
+     expect(res.status).toBe(403);
+-    const body = await res.json();
+-    expect(body.error).toBe('Invalid signature');
++    expect((await res.json()).error).toBe('Invalid signature');
++    expect(mockSql).not.toHaveBeenCalled();
+   });
+ 
+   it('should return 400 when signature_key is missing', async () => {
+     const res = await POST(buildRequest({ signature_key: undefined }));
+     expect(res.status).toBe(400);
++    expect(mockSql).not.toHaveBeenCalled();
+   });
+ 
+   it('should return 500 when MIDTRANS_SERVER_KEY is not configured', async () => {
+     delete process.env.MIDTRANS_SERVER_KEY;
+     const res = await POST(buildRequest());
+     expect(res.status).toBe(500);
+-    const body = await res.json();
+-    expect(body.error).toBe('Server configuration error');
++    expect((await res.json()).error).toBe('Server configuration error');
++    expect(mockSql).not.toHaveBeenCalled();
+   });
+ 
+   it('should return 400 when order_id is missing', async () => {
+     const res = await POST(buildRequest({ order_id: undefined }));
+     expect(res.status).toBe(400);
++    expect(mockSql).not.toHaveBeenCalled();
+   });
+ });
+ 
+-describe('status determination', () => {
++describe('status mapping', () => {
+   it('should map capture + accept to CAPTURE', () => {
+-    expect(determineFinalStatus('capture', 'accept')).toBe('CAPTURE');
++    expect(mapTransactionStatus('capture', 'accept')).toBe('CAPTURE');
+   });
+ 
+   it('should map capture + deny to DENY', () => {
+-    expect(determineFinalStatus('capture', 'deny')).toBe('DENY');
++    expect(mapTransactionStatus('capture', 'deny')).toBe('DENY');
+   });
+ 
+-  it('should map capture + challenge to DENY', () => {
+-    expect(determineFinalStatus('capture', 'challenge')).toBe('DENY');
++  it('should map capture + challenge to PENDING', () => {
++    expect(mapTransactionStatus('capture', 'challenge')).toBe('PENDING');
+   });
+ 
+   it('should map settlement to SETTLEMENT', () => {
+-    expect(determineFinalStatus('settlement')).toBe('SETTLEMENT');
++    expect(mapTransactionStatus('settlement')).toBe('SETTLEMENT');
+   });
+ 
+   it('should map deny to DENY', () => {
+-    expect(determineFinalStatus('deny')).toBe('DENY');
++    expect(mapTransactionStatus('deny')).toBe('DENY');
+   });
+ 
+   it('should map cancel to CANCEL', () => {
+-    expect(determineFinalStatus('cancel')).toBe('CANCEL');
++    expect(mapTransactionStatus('cancel')).toBe('CANCEL');
+   });
+ 
+   it('should map expire to EXPIRE', () => {
+-    expect(determineFinalStatus('expire')).toBe('EXPIRE');
++    expect(mapTransactionStatus('expire')).toBe('EXPIRE');
+   });
+ 
+   it('should map refund to REFUND', () => {
+-    expect(determineFinalStatus('refund')).toBe('REFUND');
++    expect(mapTransactionStatus('refund')).toBe('REFUND');
+   });
+ 
+   it('should map partial_refund to REFUND', () => {
+-    expect(determineFinalStatus('partial_refund')).toBe('REFUND');
++    expect(mapTransactionStatus('partial_refund')).toBe('REFUND');
+   });
+ 
+   it('should map pending to PENDING', () => {
+-    expect(determineFinalStatus('pending')).toBe('PENDING');
++    expect(mapTransactionStatus('pending')).toBe('PENDING');
+   });
+ 
+   it('should default unknown statuses to PENDING', () => {
+-    expect(determineFinalStatus('unknown_status')).toBe('PENDING');
++    expect(mapTransactionStatus('unknown_status')).toBe('PENDING');
++  });
++});
++
++const allowedTransitions: [DonationStatus | null, DonationStatus][] = [
++  [null, 'PENDING'],
++  [null, 'CAPTURE'],
++  [null, 'SETTLEMENT'],
++  [null, 'DENY'],
++  [null, 'CANCEL'],
++  [null, 'EXPIRE'],
++  [null, 'REFUND'],
++  ['PENDING', 'PENDING'],
++  ['PENDING', 'CAPTURE'],
++  ['PENDING', 'SETTLEMENT'],
++  ['PENDING', 'DENY'],
++  ['PENDING', 'CANCEL'],
++  ['PENDING', 'EXPIRE'],
++  ['PENDING', 'REFUND'],
++  ['CAPTURE', 'SETTLEMENT'],
++  ['CAPTURE', 'REFUND'],
++  ['CAPTURE', 'DENY'],
++  ['CAPTURE', 'CANCEL'],
++  ['SETTLEMENT', 'REFUND'],
++];
++
++const blockedTransitions: [DonationStatus | null, DonationStatus][] = [
++  ['CAPTURE', 'PENDING'],
++  ['CAPTURE', 'CAPTURE'],
++  ['CAPTURE', 'EXPIRE'],
++  ['SETTLEMENT', 'PENDING'],
++  ['SETTLEMENT', 'CAPTURE'],
++  ['SETTLEMENT', 'SETTLEMENT'],
++  ['SETTLEMENT', 'DENY'],
++  ['SETTLEMENT', 'CANCEL'],
++  ['SETTLEMENT', 'EXPIRE'],
++  ['DENY', 'PENDING'],
++  ['DENY', 'CAPTURE'],
++  ['DENY', 'SETTLEMENT'],
++  ['DENY', 'DENY'],
++  ['DENY', 'CANCEL'],
++  ['DENY', 'EXPIRE'],
++  ['DENY', 'REFUND'],
++  ['CANCEL', 'PENDING'],
++  ['CANCEL', 'CAPTURE'],
++  ['CANCEL', 'SETTLEMENT'],
++  ['CANCEL', 'DENY'],
++  ['CANCEL', 'CANCEL'],
++  ['CANCEL', 'EXPIRE'],
++  ['CANCEL', 'REFUND'],
++  ['EXPIRE', 'PENDING'],
++  ['EXPIRE', 'CAPTURE'],
++  ['EXPIRE', 'SETTLEMENT'],
++  ['EXPIRE', 'DENY'],
++  ['EXPIRE', 'CANCEL'],
++  ['EXPIRE', 'EXPIRE'],
++  ['EXPIRE', 'REFUND'],
++  ['REFUND', 'PENDING'],
++  ['REFUND', 'CAPTURE'],
++  ['REFUND', 'SETTLEMENT'],
++  ['REFUND', 'DENY'],
++  ['REFUND', 'CANCEL'],
++  ['REFUND', 'EXPIRE'],
++  ['REFUND', 'REFUND'],
++];
++
++describe('canTransition', () => {
++  it.each(allowedTransitions)('should allow %s -> %s', (from, to) => {
++    expect(canTransition(from, to)).toBe(true);
++  });
++
++  it.each(blockedTransitions)('should block %s -> %s', (from, to) => {
++    expect(canTransition(from, to)).toBe(false);
+   });
+ });
+ 
+ describe('database status update', () => {
+-  it('should update SETTLEMENT and set paid_at', async () => {
+-    mockSql.mockResolvedValueOnce([]);
+-    mockSql.mockResolvedValueOnce([]);
++  it('should ignore a late PENDING notification after SETTLEMENT', async () => {
++    prepare(record('SETTLEMENT'));
++
++    const res = await POST(buildRequest({ transaction_status: 'pending' }));
++
++    expect(res.status).toBe(200);
++    expect(mockSql).toHaveBeenCalledTimes(1);
++  });
++
++  it('should ignore a late SETTLEMENT notification after EXPIRE', async () => {
++    prepare(record('EXPIRE'));
+ 
+     const res = await POST(buildRequest({ transaction_status: 'settlement' }));
++
+     expect(res.status).toBe(200);
++    expect(mockSql).toHaveBeenCalledTimes(1);
++  });
++
++  it('should apply REFUND after SETTLEMENT without clearing paid_at', async () => {
++    prepare(record('SETTLEMENT'), [{ order_id: VALID_ORDER_ID }]);
+ 
++    const res = await POST(buildRequest({ transaction_status: 'refund' }));
++
++    expect(res.status).toBe(200);
+     const updateCall = reconstructSql(mockSql.mock.calls[1]);
+     expect(updateCall).toContain('UPDATE donasi SET');
+-    expect(updateCall).toContain('midtrans_status');
+-    expect(updateCall).toContain('paid_at = ');
++    expect(updateCall).toContain('REFUND');
+     expect(updateCall).not.toContain('paid_at = null');
++    expect(updateCall).not.toContain('paid_at =');
+   });
+ 
+-  it('should not set paid_at timestamp for PENDING status', async () => {
+-    mockSql.mockResolvedValueOnce([]);
+-    mockSql.mockResolvedValueOnce([]);
++  it('should set paid_at with COALESCE on the first SETTLEMENT', async () => {
++    prepare(record('PENDING'), [{ order_id: VALID_ORDER_ID }]);
+ 
+-    const res = await POST(buildRequest({ transaction_status: 'pending' }));
+-    expect(res.status).toBe(200);
++    const res = await POST(buildRequest({ transaction_status: 'settlement' }));
+ 
++    expect(res.status).toBe(200);
+     const updateCall = reconstructSql(mockSql.mock.calls[1]);
+     expect(updateCall).toContain('UPDATE donasi SET');
+-    expect(updateCall).toContain('midtrans_status');
+-    expect(updateCall).toContain('paid_at = null');
++    expect(updateCall).toContain('COALESCE(paid_at, CURRENT_TIMESTAMP)');
++    expect(updateCall).toContain(
++      'midtrans_status IS NOT DISTINCT FROM',
++    );
++    expect(updateCall).toContain('RETURNING order_id');
++  });
++
++  it('should update a PENDING donation to PENDING for capture + challenge', async () => {
++    prepare(record('PENDING', 'txn-002'), [{ order_id: VALID_ORDER_ID }]);
++
++    const res = await POST(
++      buildRequest({ transaction_status: 'capture', fraud_status: 'challenge' }),
++    );
++
++    expect(res.status).toBe(200);
++    expect(mockSql).toHaveBeenCalledTimes(2);
++    const updateCall = reconstructSql(mockSql.mock.calls[1]);
++    expect(updateCall).toContain('PENDING');
++    expect(updateCall).not.toContain('paid_at = null');
++  });
++
++  it('should settle a PENDING donation from a challenge with COALESCE paid_at', async () => {
++    prepare(record('PENDING', 'txn-002'), [{ order_id: VALID_ORDER_ID }]);
++
++    const res = await POST(buildRequest({ transaction_status: 'settlement' }));
++
++    expect(res.status).toBe(200);
++    expect(mockSql).toHaveBeenCalledTimes(2);
++    const updateCall = reconstructSql(mockSql.mock.calls[1]);
++    expect(updateCall).toContain('SETTLEMENT');
++    expect(updateCall).toContain('COALESCE(paid_at, CURRENT_TIMESTAMP)');
+   });
+ 
+-  it('should skip update on duplicate notification (idempotency)', async () => {
+-    mockSql.mockResolvedValueOnce([
+-      { midtrans_transaction_id: 'txn-001', midtrans_status: 'SETTLEMENT' },
+-    ]);
++  it('should reject an amount mismatch without updating', async () => {
++    prepare(record());
++    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
++
++    const res = await POST(buildRequest({ gross_amount: '60000.00' }));
++
++    expect(res.status).toBe(400);
++    expect((await res.json()).error).toBe('Amount mismatch');
++    expect(mockSql).toHaveBeenCalledTimes(1);
++    expect(errorSpy).toHaveBeenCalledWith(
++      '[Midtrans Webhook] Amount mismatch for order',
++      VALID_ORDER_ID,
++    );
++  });
++
++  it('should return 500 when the compare-and-set update returns no row', async () => {
++    prepare(record('PENDING'), []);
+ 
+     const res = await POST(buildRequest({ transaction_status: 'settlement' }));
++
++    expect(res.status).toBe(500);
++    expect((await res.json()).error).toBe('Concurrent update');
++  });
++
++  it('should skip update on duplicate notification', async () => {
++    prepare(record('SETTLEMENT'));
++
++    const res = await POST(buildRequest({ transaction_status: 'settlement' }));
++
+     expect(res.status).toBe(200);
++    expect(mockSql).toHaveBeenCalledTimes(1);
++  });
++
++  it('should skip update when order_id is not found', async () => {
++    prepare([]);
++
++    const res = await POST(buildRequest());
+ 
++    expect(res.status).toBe(200);
+     expect(mockSql).toHaveBeenCalledTimes(1);
+   });
+ 
+-  it('should apply DENY status for denied settlement', async () => {
+-    mockSql.mockResolvedValueOnce([]);
+-    mockSql.mockResolvedValueOnce([]);
++  it('should apply DENY for capture + deny', async () => {
++    prepare(record('PENDING'), [{ order_id: VALID_ORDER_ID }]);
+ 
+     const res = await POST(
+       buildRequest({ transaction_status: 'capture', fraud_status: 'deny' }),
+     );
+-    expect(res.status).toBe(200);
+ 
++    expect(res.status).toBe(200);
+     const updateCall = reconstructSql(mockSql.mock.calls[1]);
+     expect(updateCall).toContain('DENY');
+-    expect(updateCall).toContain('paid_at = null');
++    expect(updateCall).not.toContain('paid_at = null');
+   });
+ 
+   it('should return 500 when database throws', async () => {
+@@ -234,8 +412,8 @@ describe('database status update', () => {
+     });
+ 
+     const res = await POST(buildRequest());
++
+     expect(res.status).toBe(500);
+-    const body = await res.json();
+-    expect(body.error).toBe('Internal server error');
++    expect((await res.json()).error).toBe('Internal server error');
+   });
+ });
+diff --git a/src/app/api/midtrans/notification/route.ts b/src/app/api/midtrans/notification/route.ts
+index b5e0485..81c485b 100755
+--- a/src/app/api/midtrans/notification/route.ts
++++ b/src/app/api/midtrans/notification/route.ts
+@@ -1,14 +1,12 @@
+ import { NextRequest, NextResponse } from 'next/server';
+ import { getDb } from '@/src/lib/db';
++import {
++  canTransition,
++  mapTransactionStatus,
++  type DonationStatus,
++} from '@/src/lib/donation-status';
+ import crypto from 'crypto';
+ 
+-/**
+- * Midtrans HTTP Notification Webhook Handler
+- * Endpoint: POST /api/midtrans/notification
+- *
+- * Midtrans akan mengirim notifikasi ke endpoint ini setiap kali
+- * status transaksi berubah (settlement, expire, cancel, dll).
+- */
+ export async function POST(request: NextRequest) {
+   try {
+     const body = await request.json();
+@@ -31,7 +29,6 @@ export async function POST(request: NextRequest) {
+       );
+     }
+ 
+-    // Verifikasi signature dari Midtrans
+     const serverKey = process.env.MIDTRANS_SERVER_KEY;
+     if (!serverKey) {
+       console.error('[Midtrans Webhook] MIDTRANS_SERVER_KEY not configured');
+@@ -45,8 +42,13 @@ export async function POST(request: NextRequest) {
+       .createHash('sha512')
+       .update(`${order_id}${status_code}${gross_amount}${serverKey}`)
+       .digest('hex');
++    const expectedBuffer = Buffer.from(expectedSignature);
++    const receivedBuffer = Buffer.from(String(signature_key));
+ 
+-    if (signature_key !== expectedSignature) {
++    if (
++      receivedBuffer.length !== expectedBuffer.length ||
++      !crypto.timingSafeEqual(receivedBuffer, expectedBuffer)
++    ) {
+       console.error('[Midtrans Webhook] Invalid signature for order:', order_id);
+       return NextResponse.json(
+         { error: 'Invalid signature' },
+@@ -54,36 +56,40 @@ export async function POST(request: NextRequest) {
+       );
+     }
+ 
+-    // Tentukan status final berdasarkan transaction_status + fraud_status
+-    let finalStatus: string;
+-
+-    if (transaction_status === 'capture') {
+-      finalStatus = fraud_status === 'accept' ? 'CAPTURE' : 'DENY';
+-    } else if (transaction_status === 'settlement') {
+-      finalStatus = 'SETTLEMENT';
+-    } else if (transaction_status === 'deny') {
+-      finalStatus = 'DENY';
+-    } else if (transaction_status === 'cancel' || transaction_status === 'expire') {
+-      finalStatus = transaction_status.toUpperCase();
+-    } else if (transaction_status === 'refund' || transaction_status === 'partial_refund') {
+-      finalStatus = 'REFUND';
+-    } else if (transaction_status === 'pending') {
+-      finalStatus = 'PENDING';
+-    } else {
+-      finalStatus = 'PENDING';
+-    }
+-
+-    // Update database
++    const finalStatus = mapTransactionStatus(transaction_status, fraud_status);
+     const sql = getDb();
+ 
+-    // Idempotency — cek apakah notifikasi duplikat (transaction_id + status sama)
+     const [existingRecord] = await sql`
+-      SELECT midtrans_transaction_id, midtrans_status FROM donasi WHERE order_id = ${order_id}
+-    ` as { midtrans_transaction_id: string | null; midtrans_status: string | null }[];
++      SELECT midtrans_transaction_id, midtrans_status, jumlah_donasi
++      FROM donasi WHERE order_id = ${order_id}
++    ` as {
++      midtrans_transaction_id: string | null;
++      midtrans_status: DonationStatus | null;
++      jumlah_donasi: number | string;
++    }[];
+ 
++    if (!existingRecord) {
++      console.log(`[Midtrans Webhook] Order ${order_id} not found, skipping`);
++      return NextResponse.json({ status: 'ok' });
++    }
++
++    const donationAmount = Math.round(Number(existingRecord.jumlah_donasi));
++    const notificationAmount = Math.round(Number(gross_amount));
+     if (
+-      existingRecord?.midtrans_transaction_id === transaction_id &&
+-      existingRecord?.midtrans_status === finalStatus
++      !Number.isFinite(donationAmount) ||
++      !Number.isFinite(notificationAmount) ||
++      donationAmount !== notificationAmount
++    ) {
++      console.error('[Midtrans Webhook] Amount mismatch for order', order_id);
++      return NextResponse.json(
++        { error: 'Amount mismatch' },
++        { status: 400 }
++      );
++    }
++
++    if (
++      existingRecord.midtrans_transaction_id === transaction_id &&
++      existingRecord.midtrans_status === finalStatus
+     ) {
+       console.log(
+         `[Midtrans Webhook] Duplicate notification for ${order_id} ` +
+@@ -92,20 +98,52 @@ export async function POST(request: NextRequest) {
+       return NextResponse.json({ status: 'ok' });
+     }
+ 
++    const fromStatus = existingRecord.midtrans_status;
++    if (!canTransition(fromStatus, finalStatus)) {
++      console.warn(
++        `[Midtrans Webhook] Invalid status transition for ${order_id}: ` +
++        `${fromStatus} -> ${finalStatus}`
++      );
++      return NextResponse.json({ status: 'ok' });
++    }
++
+     const isSettled = finalStatus === 'SETTLEMENT' || finalStatus === 'CAPTURE';
++    const result = isSettled
++      ? await sql`
++          UPDATE donasi SET
++            midtrans_transaction_id = ${transaction_id || null},
++            midtrans_payment_type = ${payment_type || null},
++            midtrans_status = ${finalStatus},
++            paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP),
++            updated_at = CURRENT_TIMESTAMP
++          WHERE order_id = ${order_id}
++            AND midtrans_status IS NOT DISTINCT FROM ${fromStatus}
++          RETURNING order_id
++        `
++      : await sql`
++          UPDATE donasi SET
++            midtrans_transaction_id = ${transaction_id || null},
++            midtrans_payment_type = ${payment_type || null},
++            midtrans_status = ${finalStatus},
++            updated_at = CURRENT_TIMESTAMP
++          WHERE order_id = ${order_id}
++            AND midtrans_status IS NOT DISTINCT FROM ${fromStatus}
++          RETURNING order_id
++        `;
+ 
+-    await sql`
+-      UPDATE donasi SET
+-        midtrans_transaction_id = ${transaction_id || null},
+-        midtrans_payment_type = ${payment_type || null},
+-        midtrans_status = ${finalStatus},
+-        paid_at = ${isSettled ? new Date().toISOString() : null},
+-        updated_at = CURRENT_TIMESTAMP
+-      WHERE order_id = ${order_id}
+-    `;
++    const returnedRows = Array.isArray(result) ? result : result.rows;
++    if (!returnedRows || returnedRows.length === 0) {
++      console.error(
++        '[Midtrans Webhook] Concurrent update detected for order',
++        order_id
++      );
++      return NextResponse.json(
++        { error: 'Concurrent update' },
++        { status: 500 }
++      );
++    }
+ 
+     console.log(`[Midtrans Webhook] Order ${order_id} updated to ${finalStatus}`);
+-
+     return NextResponse.json({ status: 'ok' });
+   } catch (error) {
+     console.error('[Midtrans Webhook Error]', error);
+diff --git a/src/lib/donation-status.ts b/src/lib/donation-status.ts
+new file mode 100644
+index 0000000..da9f0de
+--- /dev/null
++++ b/src/lib/donation-status.ts
+@@ -0,0 +1,54 @@
++export type DonationStatus =
++  | 'PENDING'
++  | 'CAPTURE'
++  | 'SETTLEMENT'
++  | 'DENY'
++  | 'CANCEL'
++  | 'EXPIRE'
++  | 'REFUND';
++
++export function mapTransactionStatus(
++  transactionStatus: string,
++  fraudStatus?: string,
++): DonationStatus {
++  switch (transactionStatus) {
++    case 'capture':
++      if (fraudStatus === 'accept') {
++        return 'CAPTURE';
++      }
++      if (fraudStatus === 'challenge') {
++        return 'PENDING';
++      }
++      return 'DENY';
++    case 'settlement':
++      return 'SETTLEMENT';
++    case 'deny':
++      return 'DENY';
++    case 'cancel':
++    case 'expire':
++      return transactionStatus.toUpperCase() as DonationStatus;
++    case 'refund':
++    case 'partial_refund':
++      return 'REFUND';
++    default:
++      return 'PENDING';
++  }
++}
++
++export function canTransition(
++  from: DonationStatus | null,
++  to: DonationStatus,
++): boolean {
++  const current = from ?? 'PENDING';
++
++  if (current === 'PENDING') {
++    return true;
++  }
++  if (current === 'CAPTURE') {
++    return to === 'SETTLEMENT' || to === 'REFUND' || to === 'DENY' || to === 'CANCEL';
++  }
++  if (current === 'SETTLEMENT') {
++    return to === 'REFUND';
++  }
++  return false;
++}
+-- 
+2.43.0
+
