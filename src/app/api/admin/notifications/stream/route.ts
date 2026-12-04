@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/src/lib/auth';
 import { getDb } from '@/src/lib/db';
+import { fetchNewNotifications } from '@/src/lib/notification-stream';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -19,6 +20,7 @@ export async function GET(req: Request) {
   const sql = getDb();
 
   let lastCheck = new Date().toISOString();
+  const sentIds = new Set<string>();
 
   const stream = new ReadableStream({
     start(controller) {
@@ -36,27 +38,13 @@ export async function GET(req: Request) {
 
       const interval = setInterval(async () => {
         try {
-          const notifications = await sql`
-            SELECT id, type, title, message, reference_id, is_read, created_at
-            FROM notifications
-            WHERE created_at > ${lastCheck}::timestamptz
-            ORDER BY created_at ASC
-          ` as {
-            id: string;
-            type: string;
-            title: string;
-            message: string;
-            reference_id: string;
-            is_read: boolean;
-            created_at: string;
-          }[];
+          const { fresh, nextCursor } = await fetchNewNotifications(sql, lastCheck, sentIds);
 
-          if (notifications.length > 0) {
-            for (const notif of notifications) {
-              send(JSON.stringify({ type: 'notification', data: notif }));
-            }
-            lastCheck = notifications[notifications.length - 1].created_at;
+          for (const notif of fresh) {
+            send(JSON.stringify({ type: 'notification', data: notif }));
           }
+
+          lastCheck = nextCursor;
         } catch (err) {
           console.error('[SSE] Polling error:', err);
         }
