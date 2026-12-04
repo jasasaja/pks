@@ -165,7 +165,7 @@ export default function NotificationBell({ isHighContrast = false }: Notificatio
       </button>
 
       {isOpen && (
-        <div className={`absolute right-0 mt-2 w-80 sm:w-96 rounded-xl shadow-2xl border z-50 max-h-[70vh] flex flex-col ${
+        <div className={`fixed inset-x-2 top-20 sm:absolute sm:left-0 sm:right-auto sm:top-auto sm:mt-2 sm:w-96 rounded-xl shadow-2xl border z-50 max-h-[70vh] flex flex-col ${
           isHighContrast
             ? 'bg-[#000000] border-[#FFFF00]'
             : 'bg-white border-gray-200'
