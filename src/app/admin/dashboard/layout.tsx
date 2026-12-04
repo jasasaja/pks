@@ -15,7 +15,7 @@ export default async function AdminDashboardLayout({
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)]">
+    <div className="flex min-h-screen">
       <AdminSidebar
         userName={session.user?.name || 'Admin'}
         userRole={session.user?.role || 'ADMIN'}

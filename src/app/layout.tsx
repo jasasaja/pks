@@ -5,6 +5,7 @@ import Footer from './components/Footer';
 import { ThemeProvider } from '@/src/hooks/useTheme';
 import Analytics from './components/Analytics';
 import ServiceWorkerRegister from './components/ServiceWorkerRegister';
+import SiteChrome from './components/SiteChrome';
 import { Suspense } from 'react';
 
 
@@ -80,9 +81,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Analytics />
           </Suspense>
           <ServiceWorkerRegister />
-          <Header />
-          <div className="flex-1">{children}</div>
-          <Footer />
+          <SiteChrome header={<Header />} footer={<Footer />}>
+            {children}
+          </SiteChrome>
         </ThemeProvider>
       </body>
     </html>
