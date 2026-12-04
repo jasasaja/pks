@@ -43,7 +43,7 @@ export default function HeroSection({ berita }: HeroSectionProps) {
 
   if (slides.length === 0) {
     return (
-      <section className="bg-gradient-to-br from-blue-600 to-blue-800 text-white">
+      <section className="bg-gradient-to-br from-brand to-brand-dark text-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
           <div className="text-center">
             <h1 className="text-2xl sm:text-3xl font-bold mb-3">
@@ -59,7 +59,7 @@ export default function HeroSection({ berita }: HeroSectionProps) {
   }
 
   return (
-    <section className="bg-gradient-to-br from-blue-600 to-blue-800 text-white">
+    <section className="bg-gradient-to-br from-brand to-brand-dark text-white">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           {/* News Slider */}
@@ -81,14 +81,14 @@ export default function HeroSection({ berita }: HeroSectionProps) {
                       />
                     </div>
                   ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-blue-500 to-blue-900 flex items-center justify-center">
+                    <div className="w-full h-full bg-gradient-to-br from-brand to-brand-dark flex items-center justify-center">
                       <span className="text-6xl opacity-30" aria-hidden="true">📰</span>
                     </div>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
                   <div className="absolute bottom-0 left-0 right-0 p-4 lg:p-6">
                     <Link href={`/berita/${item.slug}`} className="block group">
-                      <p className="text-xs text-blue-200 mb-1">
+                      <p className="text-xs text-orange-100 mb-1">
                         {new Date(item.published_at).toLocaleDateString('id-ID', {
                           day: 'numeric',
                           month: 'long',

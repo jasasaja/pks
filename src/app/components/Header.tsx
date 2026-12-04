@@ -110,7 +110,7 @@ export default function Header() {
 
   const linkClass = isHighContrast
     ? 'text-[#FFFF00] hover:underline focus:ring-[#FFFF00]'
-    : 'text-gray-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 focus:ring-blue-300';
+    : 'text-gray-700 dark:text-slate-300 hover:text-brand-dark dark:hover:text-orange-400 focus:ring-brand/40';
 
   const mobileMenuBg = isHighContrast
     ? 'bg-[#000000] border-t-2 border-[#FFFF00]'
@@ -187,7 +187,7 @@ export default function Header() {
                     type="button"
                     onClick={() => setOpenMega(openMega === item.label ? null : item.label)}
                     className={`min-h-[44px] min-w-[44px] px-4 py-2 rounded-lg font-medium transition-colors focus:outline-none focus:ring-4 flex items-center gap-1 ${linkClass} ${
-                      openMega === item.label ? (isHighContrast ? 'bg-[#FFFF00] text-[#000000]' : 'bg-blue-50 dark:bg-slate-800 text-blue-700 dark:text-blue-400') : ''
+                      openMega === item.label ? (isHighContrast ? 'bg-[#FFFF00] text-[#000000]' : 'bg-brand-light dark:bg-slate-800 text-brand-dark dark:text-orange-400') : ''
                     }`}
                     aria-expanded={openMega === item.label}
                     aria-haspopup="true"
@@ -259,7 +259,7 @@ export default function Header() {
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen((prev) => !prev)}
-              className={`min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg font-bold transition-colors focus:outline-none focus:ring-4 focus:ring-blue-300 ${hamburgerClass}`}
+              className={`min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg font-bold transition-colors focus:outline-none focus:ring-4 focus:ring-brand/40 ${hamburgerClass}`}
               aria-expanded={isMobileMenuOpen}
               aria-controls="mobile-menu"
               aria-label={isMobileMenuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
@@ -284,7 +284,7 @@ export default function Header() {
                   <button
                     type="button"
                     onClick={() => toggleMobileExpand(item.label)}
-                    className={`flex items-center justify-between w-full min-h-[44px] px-4 py-3 rounded-lg font-medium transition-colors focus:outline-none focus:ring-4 focus:ring-blue-300 ${linkClass}`}
+                    className={`flex items-center justify-between w-full min-h-[44px] px-4 py-3 rounded-lg font-medium transition-colors focus:outline-none focus:ring-4 focus:ring-brand/40 ${linkClass}`}
                     aria-expanded={expandedMobile === item.label}
                   >
                     {item.label}
@@ -315,7 +315,7 @@ export default function Header() {
                                 setIsMobileMenuOpen(false);
                                 setExpandedMobile(null);
                               }}
-                              className={`block min-h-[44px] px-4 py-3 rounded-lg text-sm font-medium transition-colors focus:outline-none focus:ring-4 focus:ring-blue-300 ${linkClass}`}
+                              className={`block min-h-[44px] px-4 py-3 rounded-lg text-sm font-medium transition-colors focus:outline-none focus:ring-4 focus:ring-brand/40 ${linkClass}`}
                             >
                               {link.label}
                             </Link>
@@ -330,7 +330,7 @@ export default function Header() {
                   key={item.label}
                   href={item.href!}
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className={`block min-h-[44px] px-4 py-3 rounded-lg font-medium transition-colors focus:outline-none focus:ring-4 focus:ring-blue-300 ${linkClass}`}
+                  className={`block min-h-[44px] px-4 py-3 rounded-lg font-medium transition-colors focus:outline-none focus:ring-4 focus:ring-brand/40 ${linkClass}`}
                 >
                   {item.label}
                 </Link>
