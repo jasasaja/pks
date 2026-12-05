@@ -46,12 +46,12 @@ export default function QuickStats() {
             <Link
               key={item.label}
               href={item.href}
-              className="group flex flex-col items-center text-center rounded-2xl border border-gray-200 bg-white p-6 shadow-sm hover:shadow-md hover:border-blue-200 hover:bg-blue-50/50 transition-all focus:outline-none focus:ring-4 focus:ring-blue-300"
+              className="group flex flex-col items-center text-center rounded-2xl border border-gray-200 bg-white p-6 shadow-sm hover:shadow-md hover:border-brand/30 hover:bg-brand-light/60 transition-all focus:outline-none focus:ring-4 focus:ring-brand/40"
             >
               <span className="text-3xl lg:text-4xl mb-3" aria-hidden="true">
                 {item.icon}
               </span>
-              <h3 className="font-bold text-[1.0625em] text-gray-800 group-hover:text-blue-600 transition-colors">
+              <h3 className="font-bold text-[1.0625em] text-gray-800 group-hover:text-brand-dark transition-colors">
                 {item.label}
               </h3>
               <p className="text-sm text-gray-500 mt-1 leading-relaxed">
