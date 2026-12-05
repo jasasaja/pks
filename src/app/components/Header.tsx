@@ -159,13 +159,14 @@ export default function Header() {
           {/* Logo / Brand */}
           <Link
             href="/"
-            className={`flex items-center gap-3 font-extrabold text-[1.125em] focus:outline-none focus:ring-4 rounded px-2 py-1 ${linkClass}`}
+            className={`flex shrink-0 items-center gap-3 font-extrabold text-[1.125em] focus:outline-none focus:ring-4 rounded px-2 py-1 ${linkClass}`}
             aria-label="Beranda Dewan Pengurus Daerah PKS Kabupaten Pamekasan"
           >
             <SafeImage src="/icons/icon-192.svg" alt="Logo PKS" width={36} height={36} className="shrink-0" />
-            <span className="hidden lg:inline">DPD PKS Kabupaten Pamekasan</span>
-            <span className="hidden sm:inline lg:hidden">DPD PKS Kab. Pamekasan</span>
-            <span className="sm:hidden">DPD PKS Pamekasan</span>
+            <span className="flex min-w-0 flex-col leading-tight whitespace-nowrap">
+              <span className="text-base font-extrabold sm:text-lg">DPD PKS</span>
+              <span className="text-[0.625rem] font-semibold uppercase tracking-wider sm:text-xs">Kabupaten Pamekasan</span>
+            </span>
           </Link>
 
           {/* Desktop Navigation */}
